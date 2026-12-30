@@ -71,3 +71,17 @@ jobs:
         uses: actions/checkout@v7
       - name: Build the server image and start it
         run: server/script/smoke-test
+
+  # Arm, like the Mac it runs on, which also spares the voice from emulation.
+  worker:
+    runs-on: ubuntu-24.04-arm
+    defaults:
+      run:
+        working-directory: worker
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+      - name: Tests and lint
+        run: docker compose run --rm --build test
+      - name: The worker and the voice start and work together
+        run: script/smoke-test

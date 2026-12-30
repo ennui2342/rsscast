@@ -45,6 +45,16 @@ class FreshRssTest < ActiveSupport::TestCase
     end
   end
 
+  test "titles get their ordinary symbols back" do
+    with_fresh_rss do |fake|
+      fake.feed(1, title: "Fruit ＆ Veg", category: "gardening")
+      fake.entry(1, feed: 1, title: "Peas， beans／corn； why？ ＜＂ok＂＞ ＼o＾ it＇s")
+      item = nil
+      FreshRss.from_env.items([ 1 ]) { |items| item = items.first }
+      assert_equal [ "Fruit & Veg", %q(Peas, beans/corn; why? <"ok"> \\o^ it's) ], [ item.feed_title, item.title ]
+    end
+  end
+
   test "reads articles in batches and turns their ids back into numbers" do
     with_fresh_rss do |fake|
       fake.feed(1, title: "Fruit &amp; Veg", category: "gardening")

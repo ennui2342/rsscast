@@ -78,7 +78,11 @@ class FreshRss
     )
   end
 
-  def plain(text) = CGI.unescapeHTML(text.to_s).squish
+  # FreshRSS stores some symbols in titles as their wide look-alikes, to be safe in HTML.
+  WIDE = "＆＜＞＂＇＾？＼／，；"
+  NORMAL = %q(&<>"'^?\\\\/,;)
+
+  def plain(text) = CGI.unescapeHTML(text.to_s).tr(WIDE, NORMAL).squish
 
   def get(path, query)
     uri = uri(path)

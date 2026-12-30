@@ -1,0 +1,19 @@
+#!/usr/bin/env ruby
+# One night's work. Exits 0 when it finished, 3 when Claude's login doesn't work, otherwise 1.
+require_relative "../lib/rsscast"
+
+$stdout.sync = true
+log = ->(line) { puts "#{Time.now.strftime('%H:%M:%S')} #{line}" }
+begin
+  Rsscast::Night.new(
+    server: Rsscast::Server.new(url: ENV.fetch("RSSCAST_URL"), token: ENV.fetch("WORKER_TOKEN")),
+    claude: Rsscast::Claude.new, voice: Rsscast::Voice.new(url: ENV.fetch("VOICE_URL")), log:,
+    minutes: Integer(ENV.fetch("NIGHT_MINUTES", "140")), version: ENV.fetch("RSSCAST_VERSION", "dev")
+  ).run
+rescue Rsscast::Claude::LoginFailed => e
+  log.call("failed: #{e.message}")
+  exit 3
+rescue StandardError => e
+  log.call("failed: #{e.class}: #{e.message}")
+  exit 1
+end

@@ -54,3 +54,88 @@ updates:
       update-types: [patch]
     actions-minor:
       update-types: [minor]
+
+- package-ecosystem: bundler
+  directory: "/worker"
+  schedule:
+    interval: weekly
+    day: tuesday
+    time: "11:00"
+    timezone: Europe/London
+  cooldown:
+    default-days: 7
+    semver-major-days: 14
+  open-pull-requests-limit: 5
+  groups:
+    worker-gems-patch:
+      update-types: [patch]
+    worker-gems-minor:
+      update-types: [minor]
+
+- package-ecosystem: docker
+  directory: "/worker"
+  schedule:
+    interval: weekly
+    day: tuesday
+    time: "11:00"
+    timezone: Europe/London
+  cooldown:
+    default-days: 7
+    semver-major-days: 14
+  open-pull-requests-limit: 5
+  groups:
+    worker-docker-patch:
+      update-types: [patch]
+    worker-docker-minor:
+      update-types: [minor]
+
+- package-ecosystem: npm
+  directory: "/worker/claude"
+  schedule:
+    interval: weekly
+    day: tuesday
+    time: "11:00"
+    timezone: Europe/London
+  cooldown:
+    default-days: 7
+    semver-major-days: 14
+  open-pull-requests-limit: 5
+  groups:
+    claude-patch:
+      update-types: [patch]
+    claude-minor:
+      update-types: [minor]
+
+- package-ecosystem: docker
+  directory: "/worker/voice"
+  schedule:
+    interval: weekly
+    day: tuesday
+    time: "11:00"
+    timezone: Europe/London
+  cooldown:
+    default-days: 7
+    semver-major-days: 14
+  open-pull-requests-limit: 5
+  groups:
+    voice-docker-patch:
+      update-types: [patch]
+    voice-docker-minor:
+      update-types: [minor]
+
+- package-ecosystem: pip
+  directory: "/worker/voice"
+  schedule:
+    interval: weekly
+    day: tuesday
+    time: "11:00"
+    timezone: Europe/London
+  cooldown:
+    default-days: 7
+    semver-major-days: 14
+  open-pull-requests-limit: 5
+  groups:
+    voice-packages-patch:
+      update-types: [patch]
+    voice-packages-minor:
+      update-types: [minor]

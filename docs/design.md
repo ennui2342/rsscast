@@ -33,13 +33,13 @@ Articles already voiced stay in the queue, though their order can change. Making
 
 Claude never returns article text, only labels against paragraph numbers. Code builds the speech from the original, using a fixed list of changes: symbols and web addresses made speakable, emoji dropped, clutter removed.
 
-If the labels would remove more than a tenth of an article's words, or name a paragraph that doesn't exist, they're rejected and plain rules are used instead. The app shows the original text, so any difference can be seen.
+If the labels would remove more than a tenth of an article's words, or name a paragraph that doesn't exist, they're rejected and plain rules are used instead. The narrator only says names that appear in the article. The app shows the original text, so any difference can be seen.
 
 ## Voices
 
 - The narrator (`bf_emma`) reads the author and says the name of each person quoted.
 - Another voice reads the quote. Claude labels each named speaker as female, male or unclear from the name and context. Unclear, handles and organisations can get any voice.
-- **One person, one voice.** The server remembers it by name and feed, since two feeds' "Matt" may be different people. Tapping a name in the app changes the voice, and the correction sticks.
+- **One person, one voice.** It's worked out from the name and feed, since two feeds' "Matt" may be different people, so nothing needs storing. Tapping a name in the app changes the voice; the server keeps those corrections.
 - In an interview, the two speakers get a voice each, including where the text only marks who's talking by turns.
 - These labels only pick a voice. They're private, and not treated as facts about anyone.
 
