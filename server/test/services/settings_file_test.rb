@@ -10,8 +10,9 @@ class SettingsFileTest < ActiveSupport::TestCase
 
   test "a source left out is switched off, and a mistake changes nothing" do
     old = source(name: "old")
-    assert_raises(ActiveRecord::RecordInvalid) { SettingsFile.load("sources: [{category: new}]") }
-    assert_raises(ArgumentError) { SettingsFile.load("profile: hello") }
+    [ "sources: [{category: new}]", "profile: hello", "sources: [new]", "sources: [{", "", "sources: [{name: x, brief: y}]" ].each do |bad|
+      assert_raises(SettingsFile::Invalid, bad) { SettingsFile.load(bad) }
+    end
     assert_predicate old.reload, :enabled?
     SettingsFile.load("sources: [{category: new, brief: Anything}]")
     assert_not_predicate old.reload, :enabled?

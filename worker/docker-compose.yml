@@ -43,7 +43,19 @@ services:
       context: .
       target: test
 
+# Fixed addresses. Left to choose, Docker can run out of its usual ranges and take 192.168.x.x,
+# which cuts every container on the Mac off from the home network.
 networks:
+  default:
+    ipam:
+      config:
+        - subnet: ${RSSCAST_SUBNET:-10.231.2}.0/26
   outside:
+    ipam:
+      config:
+        - subnet: ${RSSCAST_SUBNET:-10.231.2}.64/26
   voice:
     internal: true
+    ipam:
+      config:
+        - subnet: ${RSSCAST_SUBNET:-10.231.2}.128/26

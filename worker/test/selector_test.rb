@@ -14,7 +14,7 @@ class SelectorTest < Minitest::Test
   def test_turns_two_lists_into_ranked_answers
     result = select({ "ranked" => [ yes(3), yes(1) ], "unsuitable" => [ no(2) ] })
     assert_equal [ [ 3, true, 1 ], [ 1, true, 2 ], [ 2, false, nil ] ], result[:answers].map { |a| a.values_at(:article_id, :fits, :rank) }
-    assert_equal [ "1", "test" ], result.values_at(:prompt_version, :model)
+    assert_equal [ "2", "test" ], result.values_at(:prompt_version, :model)
     asked = @claude.asked.first
     assert_match "Friday 15 January 2027", asked[:system]
     assert_match "270 minutes", asked[:system]

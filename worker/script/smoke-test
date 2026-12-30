@@ -3,7 +3,7 @@
 # worker then encodes. Tests use a stand-in voice, so they can't show that this works.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-export COMPOSE_PROJECT_NAME="rsscast-worker-smoke-$$" RSSCAST_VERSION="smoke-$$"
+export COMPOSE_PROJECT_NAME="rsscast-worker-smoke-$$" RSSCAST_VERSION="smoke-$$" RSSCAST_SUBNET=10.231.3
 cleanup() { docker compose down --rmi local -v >/dev/null 2>&1 || true; docker image rm "ghcr.io/ennui2342/rsscast-"{worker,voice}":$RSSCAST_VERSION" >/dev/null 2>&1 || true; }
 trap cleanup EXIT
 

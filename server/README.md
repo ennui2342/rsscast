@@ -29,7 +29,8 @@ script/smoke-test            # builds the production image and starts it
 The sources, their briefs and the interest profile are personal, so they're loaded from a file kept out of git, in the form of [`config/settings.example.yml`](config/settings.example.yml):
 
 ```sh
-bin/rails settings:load < settings.yml
+script/load-settings settings.yml     # through the API, with RSSCAST_URL and WORKER_TOKEN set
+bin/rails settings:load < settings.yml   # or on the server itself
 ```
 
 The file is the whole list: a source it leaves out is switched off.
@@ -43,6 +44,7 @@ Each request needs `Authorization: Bearer <token>`. Neither token can use the ot
 | Request | Does |
 |---|---|
 | `POST /api/worker/runs` `{version}` | Starts a night. A run still marked as running is taken to have died |
+| `PUT /api/worker/settings` | Replaces the sources and profile with the YAML in the body |
 | `GET /api/worker/candidates` | The profile, how much audio is needed, and what to choose from |
 | `POST /api/worker/runs/:run/selection` `{prompt_version, model, answers}` | Records Claude's whole answer and reorders the queue. Each answer is `{article_id, fits, rank, description, reason}`: a rank for everything that fits, none for the rest |
 | `GET /api/worker/articles/:id` | One article's HTML |

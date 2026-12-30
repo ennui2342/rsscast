@@ -3,7 +3,7 @@ require "json"
 module Rsscast
   # Asks Claude which candidates fit and in what order to hear them, and checks the answer.
   class Selector
-    PROMPT_VERSION = "1"
+    PROMPT_VERSION = "2"
     MISSING_ALLOWED = 0.1
 
     PROMPT = <<~TEXT
@@ -22,7 +22,7 @@ module Rsscast
       - Give some variety near the top, so that one source doesn't fill it completely.
       - "queued" articles are already recorded. Rank them with the rest, on the same terms.
 
-      What doesn't fit, whatever the brief: fiction, bare lists and link round-ups, and pieces that make no sense without their code, tables or charts.
+      What doesn't fit, whatever the brief: fiction, bare lists of links or titles, and pieces that make no sense without their code, tables or charts. A round-up in which the author comments at length is not a bare list.
 
       For each article that fits, give:
       - description: one or two plain sentences, at most 40 words, saying what it's about, so the listener can tell whether they want it. Don't praise it.
