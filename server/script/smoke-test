@@ -36,7 +36,7 @@ check version "$(curl -s -H "Authorization: Bearer $worker" "$url/api/version")"
 check "without a token" "$(curl -s -o /dev/null -w '%{http_code}' "$url/api/version")" 401
 sleep 5
 check "scheduled jobs" "$(docker exec "$name-db" psql -U postgres -d rsscast_production_queue -Atc \
-  "SELECT string_agg(key, ' ' ORDER BY key) FROM solid_queue_recurring_tasks")" "clear_finished_jobs collect night_check prune_packages"
+  "SELECT string_agg(key, ' ' ORDER BY key) FROM solid_queue_recurring_tasks")" "clear_finished_jobs collect mark_read night_check prune_packages"
 check "job processes" "$(docker exec "$name-db" psql -U postgres -d rsscast_production_queue -Atc \
   "SELECT string_agg(DISTINCT kind, ' ') FROM solid_queue_processes")" "Scheduler"
 echo "the image works"

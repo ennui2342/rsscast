@@ -4,7 +4,7 @@ require "fugit"
 # Batch jobs stay inside the cluster's 02:00-05:00 window, in winter and summer time, and every
 # scheduled job really runs.
 class RecurringScheduleTest < ActiveSupport::TestCase
-  HOURLY = %w[collect clear_finished_jobs].freeze
+  HOURLY = %w[collect mark_read clear_finished_jobs].freeze
   TASKS = YAML.load_file(Rails.root.join("config/recurring.yml")).fetch("production").freeze
 
   test "every nightly job runs once a night between 02:00 and 04:55" do

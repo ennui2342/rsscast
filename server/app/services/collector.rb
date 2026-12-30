@@ -54,9 +54,7 @@ class Collector
   end
 
   # Some feeds publish a post at its http address and again at its https one.
-  def duplicate?(url)
-    url && Article.exists?(url: %w[http https].map { |scheme| url.sub(/\Ahttps?/, scheme) })
-  end
+  def duplicate?(url) = url && Article.exists?(url: Article.addresses(url))
 
   # The same post often arrives with different tracking parameters.
   def tidy(url)

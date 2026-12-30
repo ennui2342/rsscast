@@ -1,7 +1,7 @@
 require "net/http"
 
-# Reads from FreshRSS through its Google Reader API. There is deliberately no way to change
-# anything here: marking articles read is a later step.
+# Talks to FreshRSS through its Google Reader API. The one thing it can change is to mark
+# articles read, which FreshRSS can undo.
 class FreshRss
   class Error < StandardError; end
   class LoginRefused < Error; end
@@ -44,6 +44,16 @@ class FreshRss
     ids.each_slice(ITEMS_PER_PAGE) do |slice|
       form = slice.map { |id| [ "i", id.to_s ] }
       yield post("/reader/api/0/stream/items/contents", form).fetch("items").map { |item| parse(item) }
+    end
+  end
+
+  # Which articles may be marked is for MarkReadJob to decide.
+  def mark_read(ids)
+    token = authorised(Net::HTTP::Get.new(uri("/reader/api/0/token"))).body.strip
+    ids.each_slice(ITEMS_PER_PAGE) do |slice|
+      request = Net::HTTP::Post.new(uri("/reader/api/0/edit-tag"))
+      request.set_form_data([ [ "T", token ], [ "a", READ ], *slice.map { |id| [ "i", id.to_s ] } ])
+      raise Unavailable, "FreshRSS didn't confirm marking articles read" unless authorised(request).body.strip == "OK"
     end
   end
 

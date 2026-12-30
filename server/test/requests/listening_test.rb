@@ -21,6 +21,15 @@ class ListeningTest < ActionDispatch::IntegrationTest
     assert_equal [ waiting.article_id ], json["candidates"].pluck("id")
   end
 
+  test "a post finished on the phone is marked read in FreshRSS straight away" do
+    fake = FakeFreshRss.new
+    fake.feed(1, title: "Example Weekly", category: "gardening")
+    entry = queued(article)
+    fake.entry(entry.article.freshrss_id, feed: 1)
+    with_fresh_rss(fake) { perform_enqueued_jobs { send_events event(entry.package_id) } }
+    assert fake[entry.article.freshrss_id].read
+  end
+
   test "an event sent twice counts once" do
     sent = event(queued(article).package_id)
     2.times { send_events(sent); assert_response :ok }

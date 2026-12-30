@@ -16,6 +16,17 @@ class Article < ApplicationRecord
   scope :candidates, -> { where(state: "candidate") }
   scope :queued, -> { where(id: QueueEntry.waiting.select(:article_id)) }
 
+  # Finished or skipped, and not yet dealt with in FreshRSS. With them go copies of the same post
+  # that were set aside as duplicates.
+  def self.to_mark_read
+    heard = where(state: "heard", in_freshrss: nil).to_a
+    copies = where(state_reason: "duplicate", in_freshrss: nil).select { |copy| where(state: "heard", url: addresses(copy.url)).exists? }
+    heard + copies
+  end
+
+  # A post's http and https addresses, since some feeds use both.
+  def self.addresses(url) = %w[http https].map { |scheme| url.sub(/\Ahttps?/, scheme) }
+
   # What selection may choose from: everything in the queue, whose order can change, and
   # recent articles from sources still in use.
   def self.selectable
@@ -33,7 +44,7 @@ class Article < ApplicationRecord
     end
   end
 
-  # Final, whatever FreshRSS says: it's still unread there until marking it read is built.
+  # Final, whatever FreshRSS says. MarkReadJob marks it read there.
   def heard!(how)
     transaction do
       update!(state: "heard", state_reason: how, state_detail: nil)

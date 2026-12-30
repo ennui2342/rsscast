@@ -5,6 +5,10 @@ production:
   collect:
     class: CollectJob
     schedule: "7 * * * * Europe/London"
+  # Most are marked at once; this is for when FreshRSS was away.
+  mark_read:
+    class: MarkReadJob
+    schedule: "37 * * * * Europe/London"
   prune_packages:
     class: PrunePackagesJob
     schedule: "40 4 * * * Europe/London"

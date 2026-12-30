@@ -1,6 +1,6 @@
 # Behaves like the parts of FreshRSS 1.31's greader.php that rsscast uses, including its paging:
-# a continuation is the last id sent, and there's one whenever a page is full. Anything else,
-# above all anything that would change something, raises.
+# a continuation is the last id sent, and there's one whenever a page is full. Anything else
+# raises, above all any change but marking articles read.
 class FakeFreshRss
   URL = "http://freshrss.test"
   USER = "reader"
@@ -39,6 +39,8 @@ class FakeFreshRss
     when [ "GET", "/reader/api/0/subscription/list" ] then ok(subscriptions: @feeds.values.map { |feed| subscription(feed) })
     when [ "GET", "/reader/api/0/stream/items/ids" ] then ids(request.params)
     when [ "POST", "/reader/api/0/stream/items/contents" ] then contents(request)
+    when [ "GET", "/reader/api/0/token" ] then [ 200, {}, [ "token123\n" ] ]
+    when [ "POST", "/reader/api/0/edit-tag" ] then edit(request)
     else raise "rsscast must not call #{request.request_method} #{path}"
     end
   end
@@ -76,6 +78,14 @@ class FakeFreshRss
     ids = URI.decode_www_form(request.body.read).filter_map { |name, value| value.to_i if name == "i" }
     raise "too many at once" if ids.size > 50
     ok(id: "user/-/state/com.google/reading-list", items: @entries.values_at(*ids).compact.map { |entry| item(entry) })
+  end
+
+  def edit(request)
+    form = URI.decode_www_form(request.body.read)
+    raise "only marking read is allowed" unless form.map(&:first).uniq.sort == %w[T a i] && form.assoc("a")[1] == "user/-/state/com.google/read"
+    raise "wrong token" unless form.assoc("T")[1] == "token123"
+    form.each { |name, value| @entries.fetch(value.to_i).read = true if name == "i" }
+    [ 200, {}, [ "OK" ] ]
   end
 
   def item(entry)
