@@ -17,6 +17,13 @@ class ScriptTest < Minitest::Test
     assert_equal 1, said.("<p>Someone disagreed.</p><blockquote>Warm.</blockquote><p>That was Jay Example, of course.</p>")
   end
 
+  def test_a_name_on_its_own_line_is_said_once_by_the_narrator
+    result = script("<p>Walls.</p><blockquote><p>Jay Example (Walls Ltd):</p><p>Warm.</p><p>Overall: very.</p></blockquote>", labels(quotes: [ part(2, 4, "Jay Example") ]))
+    assert_equal [ "Jay Example (Walls Ltd)", "Warm.", "Overall: very." ], spoken(result).map(&:last).drop(3)
+    assert_equal "bf_emma", spoken(result)[3][0]
+    refute_equal "bf_emma", spoken(result)[5][0]
+  end
+
   def test_an_interview_names_a_speaker_at_each_turn
     html = "<p>Kay Sample: Why walls?</p><p>Jay Example: Warmth.</p><p>And shelter.</p><p>Kay Sample: I see.</p>"
     result = script(html, labels(quotes: [ part(1, 1, "Kay Sample"), part(2, 3, "Jay Example"), part(4, 4, "Kay Sample") ]))

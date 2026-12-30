@@ -80,7 +80,7 @@ module Rsscast
       pause(200) if @last != quote.speaker || @last.nil?
       mark({ kind: "quote", text: block.text, speaker: quote.speaker }.compact)
       text = block.text
-      if (prefix = Labels.name_prefix(text))
+      if (prefix = Labels.name_prefix(text, quote.speaker))
         # The article's own "Name:", said by the narrator instead of the voice it introduces.
         text = text.sub(Labels::NAME_PREFIX, "")
         say(Voices::NARRATOR, prefix)

@@ -7,7 +7,7 @@ module Rsscast
   class Labels
     PROMPT_VERSION = "1"
     MAX_CLUTTER = 0.1
-    NAME_PREFIX = /\A((?:[^\s.!?:]+\s?){1,6}(?:\([^)]{1,60}\))?): (?=\S)/
+    NAME_PREFIX = /\A((?:[^\s.!?:]+\s?){1,6}(?:\([^)]{1,60}\))?):(?:\s+(?=\S)|\z)/
     NOT_NAMES = %w[note update edit example conclusion question answer also but and so yes no first second third finally warning tldr tl;dr q a ps].freeze
 
     Quote = Data.define(:speaker, :gender)
@@ -70,9 +70,11 @@ module Rsscast
     def quote(n) = @quotes[n]
     def speakers = @quotes.values.map(&:speaker).compact.uniq
 
-    # "J. Example: " at the start of a quote, for the narrator to say.
-    def self.name_prefix(text)
+    # "J. Example: " at the start of a quote, or on a line of its own, for the narrator to say.
+    # With the speaker known, only a name that has theirs in it counts: "Overall: " isn't one.
+    def self.name_prefix(text, speaker = nil)
       name = text[NAME_PREFIX, 1]&.strip
+      return if speaker && !name.to_s.downcase.include?(speaker.downcase)
       name if name && name.match?(/\A[@[:upper:]]/) && !NOT_NAMES.include?(name.downcase)
     end
 
