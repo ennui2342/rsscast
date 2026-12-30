@@ -89,12 +89,19 @@ class ScreenTest : AppTest() {
     @Test fun playsOnePostAfterAnother() {
         val a = server.add(1, minutes = 3, plays = true); val b = server.add(2, minutes = 3, plays = true); sync()
         val c = Robolectric.buildActivity(PlayerActivity::class.java, PlayerActivity.open(app, a.id)).setup()
+        // If the session ever said "ended" between posts, Android would drop the service from the
+        // foreground, and wouldn't let it back with the screen off.
+        val gaps = mutableListOf<String>()
+        player.addListener(object : Player.Listener {
+            override fun onPlaybackStateChanged(state: Int) { if (state == Player.STATE_ENDED || state == Player.STATE_IDLE) library.current?.let { gaps += "$state during $it" } }
+        })
         val until = System.currentTimeMillis() + 60_000
         while (library.entries.isNotEmpty() || library.current != null) {
             assertTrue("stuck: ${app.log.read()}", System.currentTimeMillis() < until)
             ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS); Thread.sleep(5)
         }
         assertEquals(listOf("finished" to a.id, "finished" to b.id), library.events.map { it.kind to it.post })
+        assertEquals(emptyList<String>(), gaps)
         assertFalse(app.log.read(), "ERROR" in app.log.read())
         c.pause().stop().destroy()
     }

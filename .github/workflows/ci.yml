@@ -100,7 +100,7 @@ jobs:
           restore-keys: gradle-
       - name: Tests, and an APK
         run: |
-          GRADLE_CACHE="$HOME/gradle-cache" app/build.sh
+          MEMORY=8g GRADLE_CACHE="$HOME/gradle-cache" app/build.sh # drawing takes more than the usual 3 GB
           sudo chown -R "$USER" "$HOME/gradle-cache"
       # Invented posts, light and dark, to look at.
       - name: Pictures of the screens

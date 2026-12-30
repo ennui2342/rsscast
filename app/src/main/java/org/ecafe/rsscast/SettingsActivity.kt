@@ -65,7 +65,7 @@ class SettingsActivity : Activity() {
                 })
                 gap(Switch(context).apply {
                     text = "Download over mobile data"; textSize = 16f; isChecked = s.mobileData; minHeight = dp(48)
-                    setOnCheckedChangeListener { _, on -> s.mobileData = on; if (s.ready) app.schedule.regularly() }
+                    setOnCheckedChangeListener { _, on -> s.mobileData = on; if (s.ready) { app.schedule.regularly(); app.schedule.now() } }
                 })
                 gap(button("Send the walk log") {
                     startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, app.log.read().takeLast(100_000)), "Send the walk log"))
