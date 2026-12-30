@@ -1,0 +1,11 @@
+# What rsscast may use, and what is wanted from each. All invented: keep the real one private.
+#
+#   bin/rails settings:load < settings.yml
+sources:
+  - category: gardening
+    brief: News, analysis and long pieces about gardening. All welcome except plant lists.
+  - feed: https://example.com/feed.xml
+    brief: Only the long essays.
+    min_words: 1500
+profile: |
+  Likes long, well-argued pieces about how gardens are designed.

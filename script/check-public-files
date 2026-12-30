@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Fails if anything that must never be public has been committed: audio, packages, anything
+# under private/, .env files, signing keys. Looks at every commit, not just the latest, because
+# deleting a file later doesn't unpublish it.
+set -euo pipefail
+
+forbidden() {
+  grep -iE '\.(mp3|m4a|m4b|aac|ogg|oga|opus|flac|wav|epub|apk|aab|keystore|jks|p12|pem|key|sqlite3?|dump)$|(^|/)private/|(^|/)\.env($|\.)|(^|/)storage/|(^|/)master\.key$' |
+    grep -vxE 'spikes/player-app/app/src/main/res/raw/chime\.wav|(.*/)?\.env\.example|(.*/)?\.keep' || true
+}
+
+if [ "${1:-}" = "--self-test" ]; then
+  bad='a.ogg
+x/Audio.MP3
+private/notes.md
+server/private/x
+.env
+server/.env.production
+server/storage/x/1.jpg
+key.keystore'
+  good='README.md
+server/app/services/ogg_opus.rb
+.env.example
+docs/private-by-design.md
+spikes/player-app/app/src/main/res/raw/chime.wav'
+  [ "$(printf '%s\n' "$bad" | forbidden)" = "$bad" ] || { echo "self-test failed: something forbidden was let through"; exit 1; }
+  [ -z "$(printf '%s\n' "$good" | forbidden)" ] || { echo "self-test failed: something allowed was stopped"; exit 1; }
+  echo "self-test passed"
+  exit 0
+fi
+
+found=$({ git ls-files; git log -m --format= --name-only HEAD; } | sort -u | forbidden)
+if [ -n "$found" ]; then
+  echo "These must not be in a public repository, in any commit:"
+  printf '%s\n' "$found"
+  exit 1
+fi
+echo "nothing private found"
