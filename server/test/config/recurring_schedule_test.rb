@@ -1,4 +1,5 @@
 require "test_helper"
+require "fugit"
 
 # Batch jobs stay inside the cluster's 02:00-05:00 window, in winter and summer time, and every
 # scheduled job really runs.

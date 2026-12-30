@@ -41,7 +41,7 @@ class Collector
     source = @source_for[item.feed_id] or return
     text = ArticleText.new(item.html)
     url = tidy(item.url)
-    reason = url && Article.exists?(url:) ? "duplicate" : PreFilter.reason(text, min_words: source.min_words)
+    reason = duplicate?(url) ? "duplicate" : PreFilter.reason(text, min_words: source.min_words)
 
     Article.create!(
       freshrss_id: item.id, source:, feed_title: item.feed_title, title: item.title.presence || "Untitled",
@@ -51,6 +51,11 @@ class Collector
     )
     @added += 1
     @set_aside += 1 if reason
+  end
+
+  # Some feeds publish a post at its http address and again at its https one.
+  def duplicate?(url)
+    url && Article.exists?(url: %w[http https].map { |scheme| url.sub(/\Ahttps?/, scheme) })
   end
 
   # The same post often arrives with different tracking parameters.

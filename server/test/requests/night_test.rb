@@ -146,12 +146,19 @@ class NightTest < ActionDispatch::IntegrationTest
     article(title: "Too old", created_at: 15.days.ago)
     article(title: "Read").leave!("read")
     article(title: "Off", source: source(name: "off", enabled: false))
-    older, newer = article(created_at: 2.days.ago), article(created_at: 1.day.ago)
+    older, newer = article(published_at: 2.days.ago), article(published_at: 1.day.ago)
     stub_const(Api::Worker::CandidatesController, :LIMIT, 2) { get "/api/worker/candidates", headers: WORKER }
     assert_equal [ [ waiting.id, true ], [ newer.id, false ] ], json["candidates"].map { |each| each.values_at("id", "queued") }
     assert_equal 1, json["omitted"]
     get "/api/worker/candidates", headers: WORKER
     assert_equal [ waiting.id, newer.id, older.id ], json["candidates"].pluck("id")
+  end
+
+  test "a busy source can't crowd out the others" do
+    quiet = article(title: "Quiet", source: source(name: "quiet"), published_at: 9.days.ago)
+    busy = Array.new(4) { |i| article(source: source(name: "busy"), published_at: i.hours.ago) }
+    stub_const(Api::Worker::CandidatesController, :LIMIT, 3) { get "/api/worker/candidates", headers: WORKER }
+    assert_equal [ quiet, *busy.first(2) ].map(&:id).sort, json["candidates"].pluck("id").sort
   end
 
   test "neither tokens nor anything about articles reaches the log" do

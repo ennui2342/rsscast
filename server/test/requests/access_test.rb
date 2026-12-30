@@ -4,7 +4,7 @@ class AccessTest < ActionDispatch::IntegrationTest
   ID = "0b7c0000-0000-4000-8000-000000000000"
   WORKER_ONLY = [ [ :get, "/api/worker/candidates" ], [ :get, "/api/worker/articles/1" ], [ :post, "/api/worker/runs" ],
     [ :post, "/api/worker/runs/1/selection" ], [ :post, "/api/worker/runs/1/finish" ], [ :put, "/api/worker/runs/1/packages/#{ID}" ] ].freeze
-  APP_ONLY = [ [ :get, "/api/app/queue" ], [ :get, "/api/app/packages/#{ID}/manifest" ], [ :get, "/api/app/packages/#{ID}/files/audio.ogg" ] ].freeze
+  APP_ONLY = [ [ :get, "/api/app/queue" ], [ :post, "/api/app/events" ], [ :get, "/api/app/packages/#{ID}/manifest" ], [ :get, "/api/app/packages/#{ID}/files/audio.ogg" ] ].freeze
 
   test "the lists above are every route there is" do
     # Compared as method and controller action, so a new endpoint must be added here.

@@ -1,10 +1,13 @@
 class Api::Worker::CandidatesController < Api::Worker::BaseController
   LIMIT = 100
 
-  # Everything in the queue, then the newest others. `omitted` says how many didn't fit.
+  # Everything in the queue, then the newest of each source in turn, so that a busy source can't
+  # crowd out the rest. `omitted` says how many didn't fit.
+  IN_TURN = Arel.sql("ROW_NUMBER() OVER (PARTITION BY source_id ORDER BY published_at DESC NULLS LAST, articles.id DESC), source_id")
+
   def index
     queued = Article.queued.includes(:source).to_a
-    others = Article.selectable.where.not(id: queued).includes(:source).order(created_at: :desc, published_at: :desc, id: :desc)
+    others = Article.selectable.where.not(id: queued).includes(:source).order(IN_TURN)
     total = others.count
     others = others.limit([ LIMIT - queued.size, 0 ].max).to_a
 

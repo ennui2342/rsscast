@@ -2,7 +2,8 @@ class Article < ApplicationRecord
   # candidate: may be selected, or is already in the queue.
   # set_aside: doesn't suit rsscast; left alone in FreshRSS.
   # left:      read or starred in FreshRSS by other means.
-  STATES = %w[candidate set_aside left].freeze
+  # heard:     finished or skipped on the phone.
+  STATES = %w[candidate set_aside left heard].freeze
   CONSIDERED_FOR = 14.days
   MAX_FAILURES = 3
 
@@ -29,6 +30,14 @@ class Article < ApplicationRecord
     transaction do
       update!(state: "left", state_reason: reason, state_detail: nil)
       queue_entry&.leave!(reason)
+    end
+  end
+
+  # Final, whatever FreshRSS says: it's still unread there until marking it read is built.
+  def heard!(how)
+    transaction do
+      update!(state: "heard", state_reason: how, state_detail: nil)
+      queue_entry&.leave!(how) if queue_entry&.waiting?
     end
   end
 

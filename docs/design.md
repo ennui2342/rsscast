@@ -21,7 +21,7 @@ The worker and the app both call the server; it never calls them. So the Mac can
 Starts at 02:15 with a hard stop after 2½ hours, inside the cluster's 02:00–05:00 window for batch jobs.
 
 1. **Collect** (server, hourly). New unread articles arrive from FreshRSS through its Google Reader API. Teasers, code-heavy posts and articles already dealt with are set aside, with the reason.
-2. **Select** (worker). Claude sees each candidate's title, feed, length, opening and a passage from the middle, with the interest profile, the category's brief, and recent finishes and skips. It returns which candidates fit, a ranked list of those, and for each a short description and the reason for its place.
+2. **Select** (worker). Claude sees each candidate's title, feed, length, opening and a passage from the middle, with the interest profile, the category's brief, and recent finishes and skips. At most 100 are shown: the queue, then the newest from each source in turn, so that a busy one can't crowd out the rest. Claude returns which fit, a ranked list of those, and for each a short description and the reason for its place.
 3. **Label** (worker). For each article about to be voiced, Claude sees its numbered paragraphs and returns labels only: who is speaking, and which paragraphs are clutter.
 4. **Speak** (worker). Kokoro reads it, and the start time of every paragraph and image is recorded.
 5. **Upload** (worker). Each article is one package. It joins the queue only when complete.
@@ -132,8 +132,8 @@ The queue is three days deep, so one bad night costs nothing.
 
 Each step ends with something usable on a walk.
 
-1. **A real queue.** Server, night worker, and an app that downloads the queue. *Done when a week of mornings arrives without anyone touching it.*
-2. **It keeps count.** Listening events, marking finished and skipped articles read in FreshRSS, and using them in selection.
+1. **A real queue.** Server, night worker, and an app that downloads the queue. Finished and skipped posts leave it, so that it refills, but aren't yet marked read in FreshRSS. *Done when a week of mornings arrives without anyone touching it.*
+2. **It keeps count.** The rest of the listening events, marking finished and skipped articles read in FreshRSS (with any duplicates), and using them in selection.
 3. **It clears up.** Passed-over articles are marked read and listed in the weekly note, with "I want that one".
 4. **Voices and polish.** Correcting voices, interviews, tables and code, and a proper design for the app.
 5. **Talking back.** Voice notes tied to the place in the article, then acting on them. Needs its own design.

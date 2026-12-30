@@ -30,6 +30,23 @@ class CollectorTest < ActiveSupport::TestCase
     assert_equal [ nil, "duplicate", "too_short" ], Article.order(:state_reason).pluck(:state_reason).sort_by(&:to_s)
   end
 
+  test "the same post at its http and https addresses is taken once, and keeps its address" do
+    @fake.entry(1, feed: 1, url: "http://example.com/same/")
+    @fake.entry(2, feed: 1, url: "https://example.com/same/")
+    collect
+    assert_equal [ [ "candidate", nil ], [ "set_aside", "duplicate" ] ], Article.pluck(:state, :state_reason).sort
+    assert_equal %w[http https], Article.pluck(:url).map { |url| URI(url).scheme }.sort
+  end
+
+  test "an article heard on the phone stays heard while it's still unread in FreshRSS" do
+    @fake.entry(1, feed: 1)
+    collect
+    entry = queued(Article.first)
+    entry.article.heard!("finished")
+    collect
+    assert_equal [ "heard", 0 ], [ Article.first.state, QueueEntry.waiting.count ]
+  end
+
   test "a feed with its own brief keeps it inside a category with another" do
     own = source(kind: "feed", name: "https://example.com/2.xml", brief: "Only essays", min_words: 900)
     @fake.entry(1, feed: 1)

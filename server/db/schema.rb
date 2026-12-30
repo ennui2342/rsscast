@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_30_190000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_30_210000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -48,6 +48,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_30_190000) do
     t.text "error"
     t.datetime "created_at", null: false
     t.index ["created_at"], name: "index_collections_on_created_at"
+  end
+
+  create_table "listening_events", id: :uuid, default: nil, force: :cascade do |t|
+    t.bigint "article_id", null: false
+    t.uuid "package_id", null: false
+    t.string "kind", null: false
+    t.integer "position_ms", null: false
+    t.datetime "happened_at", null: false
+    t.datetime "created_at", null: false
+    t.index ["article_id"], name: "index_listening_events_on_article_id"
   end
 
   create_table "night_runs", force: :cascade do |t|
@@ -114,6 +124,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_30_190000) do
   end
 
   add_foreign_key "articles", "sources"
+  add_foreign_key "listening_events", "articles"
   add_foreign_key "packages", "articles"
   add_foreign_key "packages", "night_runs"
   add_foreign_key "queue_entries", "articles"

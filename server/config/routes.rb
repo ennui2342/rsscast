@@ -18,6 +18,7 @@ Rails.application.routes.draw do
 
     namespace :app do
       get "queue" => "queue#show"
+      post "events" => "events#create"
       get "packages/:id/manifest" => "packages#manifest", as: :manifest
       get "packages/:id/files/:name" => "packages#file", as: :file, constraints: { name: /[^\/]+/ }, format: false
     end
