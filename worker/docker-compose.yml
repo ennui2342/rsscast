@@ -1,0 +1,49 @@
+# The night worker and its voice.
+#
+#   docker compose run --rm --build test      # tests and lint
+#   docker compose run --rm worker            # a night, with the settings in README.md
+name: rsscast-worker
+
+services:
+  worker:
+    image: ghcr.io/ennui2342/rsscast-worker:${RSSCAST_VERSION:-dev}
+    build: .
+    environment:
+      RSSCAST_URL:
+      WORKER_TOKEN:
+      CLAUDE_CODE_OAUTH_TOKEN:
+      CLAUDE_MODEL:
+      NIGHT_MINUTES:
+      VOICE_URL: http://voice:8000
+      VOICE_PROCESSES: ${VOICE_PROCESSES:-1}
+    networks: [ outside, voice ]
+    cap_drop: [ ALL ]
+    security_opt: [ "no-new-privileges:true" ]
+    depends_on: [ voice ]
+
+  voice:
+    image: ghcr.io/ennui2342/rsscast-voice:${RSSCAST_VERSION:-dev}
+    build: voice
+    environment:
+      VOICE_PROCESSES: ${VOICE_PROCESSES:-1}
+      VOICE_THREADS: ${VOICE_THREADS:-8}
+    # Each process needs up to 3 GB. Without a limit, a second one can exhaust Docker's memory on
+    # the Mac and take other projects' containers down with it.
+    mem_limit: ${VOICE_MEMORY:-3g}
+    memswap_limit: ${VOICE_MEMORY:-3g}
+    # It sees article text, and has no way to send it anywhere.
+    networks: [ voice ]
+    restart: on-failure
+    cap_drop: [ ALL ]
+    security_opt: [ "no-new-privileges:true" ]
+
+  test:
+    profiles: [ test ]
+    build:
+      context: .
+      target: test
+
+networks:
+  outside:
+  voice:
+    internal: true

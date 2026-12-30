@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Builds both images and has the voice, cut off from the internet, read a sentence that the
+# worker then encodes. Tests use a stand-in voice, so they can't show that this works.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+export COMPOSE_PROJECT_NAME="rsscast-worker-smoke-$$" RSSCAST_VERSION="smoke-$$"
+cleanup() { docker compose down --rmi local -v >/dev/null 2>&1 || true; docker image rm "ghcr.io/ennui2342/rsscast-"{worker,voice}":$RSSCAST_VERSION" >/dev/null 2>&1 || true; }
+trap cleanup EXIT
+
+docker compose build -q worker voice
+docker compose run --rm -T worker claude --version
+docker compose run --rm -T worker bundle exec ruby -Ilib - <<'RUBY'
+require "rsscast"
+include Rsscast
+voice = Voice.new(url: ENV.fetch("VOICE_URL"))
+voice.wait_until_ready
+html = "<h2>Walls</h2><p>The old garden wall holds the warmth of the afternoon long after dusk.</p><blockquote>Jay Example: So a fig may ripen where none should.</blockquote>"
+document = Document.new(html)
+script = Script.new(document, Labels.new(document), title: "On walls", author: "A. Writer", feed: "Example Weekly")
+recording = Recording.new(script, voice:, path: "/tmp/audio.ogg").make!
+abort "#{recording.duration_ms} ms is not a likely length" unless recording.duration_ms.between?(8_000, 25_000)
+puts "read #{script.words} words in #{recording.duration_ms} ms"
+(Voices::FEMALE + Voices::MALE).each { |name| abort "#{name} is silent" if voice.speak(name, "Hello there.").bytesize < 20_000 }
+puts "every voice speaks"
+RUBY
+if docker compose exec -T voice python -c 'import urllib.request; urllib.request.urlopen("https://example.com", timeout=5)' >/dev/null 2>&1; then
+  echo "the voice can reach the internet"; exit 1
+fi
+echo "the images work"
