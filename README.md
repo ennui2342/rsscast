@@ -4,7 +4,7 @@ Keep up with long-form writing by listening to it.
 
 The best analysis is often long, and there's far more of it than anyone can read. rsscast goes through the articles in an RSS reader, picks the ones that deserve your limited time, and reads them aloud, in full, on your phone. You follow as many feeds as you like; your only jobs are to listen, skip and say what you think.
 
-**Status:** early. The risky parts have been tested, the [design](docs/design.md) is settled, the [server](server) and the [night worker](worker) work, and the app is next.
+**Status:** early. The risky parts have been tested, the [design](docs/design.md) is settled, and the [server](server), the [night worker](worker) and the [app](app) work, though not yet together on a real phone.
 
 ## How it works
 
