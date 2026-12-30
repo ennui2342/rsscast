@@ -1,6 +1,6 @@
 # Design
 
-Status: proposed, 30 December 2026. It covers the three parts of rsscast and what passes between them.
+Status: agreed, 30 December 2026. It covers the three parts of rsscast and what passes between them.
 
 ## The idea in one paragraph
 
@@ -21,7 +21,7 @@ The worker and the app both call the server; it never calls them. So the Mac can
 Starts at 02:15 with a hard stop after 2½ hours, inside the cluster's 02:00–05:00 window for batch jobs.
 
 1. **Collect** (server, hourly). New unread articles arrive from FreshRSS through its Google Reader API. Teasers, code-heavy posts and articles already dealt with are set aside, with the reason.
-2. **Select** (worker). Claude sees each candidate's title, feed, length, opening and a passage from the middle, with the interest profile and recent finishes and skips. It returns a ranked list, with a short description of each article and the reason for its place.
+2. **Select** (worker). Claude sees each candidate's title, feed, length, opening and a passage from the middle, with the interest profile, the category's brief, and recent finishes and skips. It returns which candidates fit, a ranked list of those, and for each a short description and the reason for its place.
 3. **Label** (worker). For each article about to be voiced, Claude sees its numbered paragraphs and returns labels only: who is speaking, and which paragraphs are clutter.
 4. **Speak** (worker). Kokoro reads it, and the start time of every paragraph and image is recorded.
 5. **Upload** (worker). Each article is one package. It joins the queue only when complete.
@@ -74,7 +74,7 @@ What the worker makes and the app plays: `manifest.json`, `audio.ogg` (Opus, abo
 - **Queue:** title, feed, length at your speed, and the description. Reorder, or skip a post without playing it.
 - **Player:** the test app's behaviour with a proper design. Images appear with a chime and can be swiped without moving the audio; text follows along; it shows over the lock screen.
 - **Offline first:** downloads the queue on Wi-Fi, and keeps listening events until there's signal.
-- **Weekly note:** what was passed over and why, with "I want that one" beside each.
+- **Weekly note:** what was passed over and why, with "I want that one" beside each, which marks it unread again and queues it.
 - Tapping a speaker's name changes their voice for next time.
 
 ## What counts as heard
@@ -83,17 +83,18 @@ The app sends events, each with its own ID so sending twice is harmless: played 
 
 | Happens | Recorded as | In FreshRSS |
 |---|---|---|
-| Reaches the last minute | finished, with the share actually heard | marked read |
-| "Skip post" | skipped, and where | marked read |
+| Reaches the last minute | finished, with the share actually heard | marked read straight away |
+| "Skip post" | skipped, and where | marked read straight away |
 | Stopped part-way | in progress, stays in the queue | unread |
 | Read or starred elsewhere before it's started | leaves the queue | left alone |
-| Not chosen for 14 days | passed over, listed in the weekly note | marked read a week after the note |
+| Suits rsscast, but not chosen for 14 days | passed over, listed in that week's note | marked read |
+| Doesn't suit rsscast (see below) | set aside, with the reason | left alone |
 
-**Clearing has limits, because it changes FreshRSS:**
-- rsscast manages **only the FreshRSS categories it's been given**. Nothing outside them is ever selected or marked read.
-- Starred articles are never touched.
-- Nothing is cleared until it has appeared in a weekly note, and each clearing can be undone.
-- For the first month, it only lists what it would clear.
+**What rsscast may touch:**
+- **Only the FreshRSS categories and feeds it's been given.** Nothing outside them is ever selected or marked read.
+- **Each has its own brief.** One may take all news and analysis; another only long essays and criticism. Whatever doesn't fit the brief, such as fiction, lists, short posts and teasers, stays unread for browsing in an ordinary reader.
+- **Starred articles are never touched.**
+- **Clearing can be undone** from the weekly note.
 
 ## Learning
 
@@ -133,7 +134,7 @@ Each step ends with something usable on a walk.
 
 1. **A real queue.** Server, night worker, and an app that downloads the queue. *Done when a week of mornings arrives without anyone touching it.*
 2. **It keeps count.** Listening events, marking finished and skipped articles read in FreshRSS, and using them in selection.
-3. **It clears up.** The weekly note, "I want that one", then clearing.
+3. **It clears up.** Passed-over articles are marked read and listed in the weekly note, with "I want that one".
 4. **Voices and polish.** Correcting voices, interviews, tables and code, and a proper design for the app.
 5. **Talking back.** Voice notes tied to the place in the article, then acting on them. Needs its own design.
 

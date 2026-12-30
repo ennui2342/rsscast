@@ -24,7 +24,7 @@ Reads long-form articles from a FreshRSS account aloud, chosen by Claude, for li
 - Use the article text from FreshRSS. Don't re-fetch from the publisher.
 - Show images; don't describe them. They follow their own timeline. Sections are only for skipping.
 - A narrator names each person quoted, and another voice reads the quote. Match the voice to the speaker where that's clear, and keep one voice per person.
-- Mark an article read when there is evidence that it was finished or skipped, or about two weeks after rsscast passed it over. List passed-over articles in a weekly note. Never touch starred ones. Queued articles not yet reached stay unread.
+- Mark an article read when there is evidence that it was finished or skipped, or about two weeks after rsscast passed it over. List passed-over articles in a weekly note. Never touch starred ones, anything outside the categories and feeds rsscast has been given, or articles that don't fit their brief. Queued articles not yet reached stay unread.
 
 ## Security
 
