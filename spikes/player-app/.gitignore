@@ -1,0 +1,8 @@
+# The test post's text, audio and images belong to their author: never commit them.
+/app/src/main/assets/post/
+/work/
+build/
+.gradle/
+local.properties
+*.keystore
+*.apk

@@ -1,0 +1,17 @@
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Personal notes and settings: this repo is public
+/private/
+
+# Other people's work: never commit articles or what is made from them
+*.mp3
+*.m4a
+*.ogg
+*.wav
+!/spikes/player-app/app/src/main/res/raw/chime.wav
+
+.claude/worktrees/
+.DS_Store
