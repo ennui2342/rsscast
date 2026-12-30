@@ -92,15 +92,36 @@ The app sends events, each with its own ID so sending twice is harmless: played 
 
 **What rsscast may touch:**
 - **Only the FreshRSS categories and feeds it's been given.** Nothing outside them is ever selected or marked read.
-- **Each has its own brief.** One may take all news and analysis; another only long essays and criticism. Whatever doesn't fit the brief, such as fiction, lists, short posts and teasers, stays unread for browsing in an ordinary reader.
+- **Each has its own brief.** One may take all news and analysis; another only long essays and criticism. A category's name is a label for its feeds, not a limit on subject. Whatever doesn't fit the brief, such as fiction, lists, short posts and teasers, stays unread for browsing in an ordinary reader.
 - **Starred articles are never touched.**
 - **Clearing can be undone** from the weekly note.
 
 ## Learning
 
-At first this is simple: the profile, plus recent finishes, skips and requests, go into the selection prompt. After each month, Claude proposes changes to the profile, and nothing changes until they're accepted. New feeds get at least three posts considered for the queue in their first month, then a report.
+**Listening is the feedback.** There are no thumbs to press: finishing a post, or skipping it and where, says enough.
 
-Every selection stores its prompt version, model and answers, so a change can be replayed against past nights before it goes live.
+What each signal is worth:
+
+| Signal | Taken as |
+|---|---|
+| Finished | wanted, fully |
+| Skipped early | not wanted |
+| Skipped later | partly wanted, by the share heard |
+| Stopped without skipping | nothing: the walk ended |
+| Skipped soon after another on the same news | nothing about taste: it was already covered |
+
+There won't be many: one to three posts a day, so perhaps 50 a month. That's too few to train anything large, and it shapes the plan. **Claude's judgement stays the starting point, and what's learned corrects it,** a little at first and more as evidence builds.
+
+1. **In words, from the start of step 2.** Recent finishes and skips go into the selection prompt, with how much was heard. It needs no training, and its reasons can be read.
+2. **In numbers, once there are about 100 signals.**
+   - **A map of articles.** A small open model on the Mac turns each article into a list of numbers (an embedding), so that similar articles sit close together. The text never leaves the Mac for this.
+   - **Taste as a landscape, not a point.** Averaging everything liked into one vector would land between interests, near none of them. Instead each heard article raises or lowers the ground around it, and a new one is scored by where it falls. A Gaussian process does this with little data, and says how unsure it is. Feed and length go in beside the embedding, since a skip may be about either.
+   - **The correction.** It learns only where listening differed from what Claude's ranking expected. Where it knows nothing, Claude's order stands. Older signals fade, as interests move.
+3. **Staying curious.** It only hears about what it plays, so left alone it would narrow to more of the same. About one place in eight goes to something it's unsure of, such as a new feed or an odd subject. New feeds get at least three posts considered for the queue in their first month, then a report.
+
+**It has to earn its place.** Every selection stores its prompt version, model and answers, and every article's text is kept. So a change, whether to the prompt or the numbers, is first replayed on past nights: does it predict the finishes and skips better than what's running now? If not, it isn't used. This also means nothing is lost by building the second stage later.
+
+**It stays visible.** The weekly note says in a sentence or two what it thinks has changed ("more on how AI is used at work, less on chip exports"), and a reply corrects it.
 
 ## Security
 
@@ -133,7 +154,7 @@ The queue is three days deep, so one bad night costs nothing.
 Each step ends with something usable on a walk.
 
 1. **A real queue.** Server, night worker, and an app that downloads the queue. Finished and skipped posts leave it, so that it refills, but aren't yet marked read in FreshRSS. *Done when a week of mornings arrives without anyone touching it.*
-2. **It keeps count.** The rest of the listening events, marking finished and skipped articles read in FreshRSS (with any duplicates), and using them in selection.
+2. **It keeps count.** The rest of the listening events, marking finished and skipped articles read in FreshRSS (with any duplicates), and using them in selection, in words. Learning in numbers follows once there's enough to learn from.
 3. **It clears up.** Passed-over articles are marked read and listed in the weekly note, with "I want that one".
 4. **Voices and polish.** Correcting voices, interviews, tables and code, and a proper design for the app.
 5. **Talking back.** Voice notes tied to the place in the article, then acting on them. Needs its own design.

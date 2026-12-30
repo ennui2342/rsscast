@@ -2,7 +2,7 @@ require "test_helper"
 
 class AccessTest < ActionDispatch::IntegrationTest
   ID = "0b7c0000-0000-4000-8000-000000000000"
-  WORKER_ONLY = [ [ :get, "/api/worker/candidates" ], [ :get, "/api/worker/articles/1" ], [ :post, "/api/worker/runs" ],
+  WORKER_ONLY = [ [ :put, "/api/worker/settings" ], [ :get, "/api/worker/candidates" ], [ :get, "/api/worker/articles/1" ], [ :post, "/api/worker/runs" ],
     [ :post, "/api/worker/runs/1/selection" ], [ :post, "/api/worker/runs/1/finish" ], [ :put, "/api/worker/runs/1/packages/#{ID}" ] ].freeze
   APP_ONLY = [ [ :get, "/api/app/queue" ], [ :post, "/api/app/events" ], [ :get, "/api/app/packages/#{ID}/manifest" ], [ :get, "/api/app/packages/#{ID}/files/audio.ogg" ] ].freeze
 

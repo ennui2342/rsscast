@@ -22,7 +22,9 @@ class NightCheckJobTest < ActiveSupport::TestCase
     end
   end
 
-  test "notices that nothing has ever run" do
+  test "expects no nights until the first one, but does expect collection" do
+    assert_equal %w[collection-stale], alerts
+    NightRun.start!(worker_version: "1")
     assert_equal %w[night-run-missing queue-low collection-stale], alerts
   end
 

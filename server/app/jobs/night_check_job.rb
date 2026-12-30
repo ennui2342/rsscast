@@ -2,15 +2,8 @@
 # report that it never started.
 class NightCheckJob < ApplicationJob
   def perform
-    unless NightRun.finished_today?
-      last = NightRun.order(:id).last
-      Alert.raise_signal("night-run-missing", "no night run finished tonight. " +
-        (last ? "The last started #{at(last.created_at)} and is #{last.status}" : "There has never been one"))
-    end
-
-    if (depth = QueueEntry.depth) < Rails.configuration.x.daily_audio
-      Alert.raise_signal("queue-low", "the queue holds #{(depth / 60).round} minutes of audio, less than a day's")
-    end
+    # Nothing to miss until the night worker has been set up.
+    check_night if NightRun.exists?
 
     last_success = Collection.last_success_at
     if last_success.nil? || last_success < Collection::STALE_AFTER.ago
@@ -19,6 +12,17 @@ class NightCheckJob < ApplicationJob
   end
 
   private
+
+  def check_night
+    unless NightRun.finished_today?
+      last = NightRun.order(:id).last
+      Alert.raise_signal("night-run-missing", "no night run finished tonight. The last started #{at(last.created_at)} and is #{last.status}")
+    end
+
+    if (depth = QueueEntry.depth) < Rails.configuration.x.daily_audio
+      Alert.raise_signal("queue-low", "the queue holds #{(depth / 60).round} minutes of audio, less than a day's")
+    end
+  end
 
   def at(time) = time.in_time_zone.strftime("%-d %B %H:%M")
 end

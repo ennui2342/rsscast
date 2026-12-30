@@ -7,6 +7,7 @@ Rails.application.routes.draw do
     get "version" => "version#show"
 
     namespace :worker do
+      put "settings" => "settings#update"
       get "candidates" => "candidates#index"
       resources :articles, only: :show
       resources :runs, only: :create do

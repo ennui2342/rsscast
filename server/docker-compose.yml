@@ -57,3 +57,11 @@ services:
 volumes:
   bundle_data:
   postgres_data:
+
+# Fixed addresses. Left to choose, Docker can run out of its usual ranges and take 192.168.x.x,
+# which cuts every container on the Mac off from the home network.
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: ${RSSCAST_SUBNET:-10.231.1}.0/24

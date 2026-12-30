@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Sends a settings file to the server: script/load-settings settings.yml
+set -euo pipefail
+: "${RSSCAST_URL:?}" "${WORKER_TOKEN:?}"
+# The token goes through standard input so that it doesn't show in the process list.
+printf 'header = "Authorization: Bearer %s"\n' "$WORKER_TOKEN" |
+  curl -sS --fail-with-body -K - -X PUT -H "Content-Type: application/yaml" --data-binary @"$1" "$RSSCAST_URL/api/worker/settings"
+echo

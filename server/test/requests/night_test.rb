@@ -59,6 +59,13 @@ class NightTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "the worker's token can replace the settings" do
+    put "/api/worker/settings", params: Rails.root.join("config/settings.example.yml").read, headers: WORKER.merge("Content-Type" => "application/yaml")
+    assert_equal [ 200, 2, 2 ], [ response.status, json["sources"], Source.enabled.count ]
+    put "/api/worker/settings", params: "profile: x", headers: WORKER.merge("Content-Type" => "application/yaml")
+    assert_equal [ 422, "the file needs a list of sources" ], [ response.status, json["error"] ]
+  end
+
   test "a download can carry on from where it stopped" do
     package = queued(article).package
     get "/api/app/packages/#{package.id}/files/audio.ogg", headers: PHONE.merge("Range" => "bytes=2000-")
