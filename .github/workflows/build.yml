@@ -1,0 +1,111 @@
+name: Build and push images
+
+# Started by hand only, while there's nowhere to deploy to. When releases begin, run it after
+# CI passes on main (`workflow_run`), and set the repository variable RELEASES_ON to "true" so
+# the Dependabot sweep starts it too. Versioned tags only, never a floating one.
+on:
+  workflow_dispatch:
+
+env:
+  REGISTRY: ghcr.io
+  SERVER_IMAGE: ghcr.io/ennui2342/rsscast-server
+
+jobs:
+  server:
+    # From main only: a build from another branch would push a higher version.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+
+    steps:
+      - name: Generate version
+        id: tag
+        run: echo "tag=1.$(date +%Y%m%d).${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v4
+        with:
+          platforms: arm64
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Log in to ghcr.io
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: server
+          platforms: linux/arm64
+          push: true
+          tags: ${{ env.SERVER_IMAGE }}:${{ steps.tag.outputs.tag }}
+          build-args: RSSCAST_VERSION=${{ steps.tag.outputs.tag }}
+          provenance: false
+          cache-from: type=gha,scope=server
+          cache-to: type=gha,mode=max,scope=server
+
+  notify:
+    needs: [server]
+    if: always() && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Notify Discord
+        env:
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          TAG: ${{ needs.server.outputs.tag }}
+          BRANCH: ${{ github.ref_name }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+        run: |
+          if [ -z "$DISCORD_WEBHOOK" ]; then
+            echo "DISCORD_WEBHOOK not set: skipping notification"
+            exit 0
+          fi
+          # What this deploy is: who it came from and what it's about, from the
+          # deployed commit and its PR. Best effort: if the
+          # lookups fail, the notice is sent without it.
+          ABOUT=""
+          if [ -n "$GH_TOKEN" ] && [ -n "$SHA" ]; then
+            MSG=$(gh api "repos/$REPO/commits/$SHA" --jq .commit.message 2>/dev/null || true)
+            PR=$(gh api "repos/$REPO/commits/$SHA/pulls" --jq '.[0] // empty | {n: .number, t: .title, u: .user.login, b: (.body // "")}' 2>/dev/null || true)
+            NUM=$(printf '%s' "$PR" | jq -r '.n // empty' 2>/dev/null)
+            TITLE=$(printf '%s' "$PR" | jq -r '.t // empty' 2>/dev/null)
+            PRUSER=$(printf '%s' "$PR" | jq -r '.u // empty' 2>/dev/null)
+            BODY=$(printf '%s' "$PR" | jq -r '.b // empty' 2>/dev/null)
+            if [ -n "$TITLE" ]; then HEADLINE="$TITLE (#$NUM)"; else HEADLINE=$(printf '%s\n' "$MSG" | head -1); fi
+            HEADLINE=$(printf '%s' "$HEADLINE" | cut -c1-150)
+            ALL=$(printf '%s\n%s\n' "$MSG" "$BODY")
+            if [ "$PRUSER" = "dependabot[bot]" ]; then WHO="🤖 Dependabot"
+            elif printf '%s\n' "$ALL" | grep -qi '^Agent-Run:'; then WHO="🛠️ Agent (unattended)"
+            elif printf '%s\n' "$ALL" | grep -qi '^Co-Authored-By: Claude'; then WHO="💬 You + Claude"
+            else WHO="👤 You"; fi
+            NOTE=$(printf '%s\n' "$ALL" | grep -i -m1 '^Deploy-Note:' | sed 's/^[^:]*:[[:space:]]*//' | cut -c1-200)
+            ABOUT="$WHO: $HEADLINE"
+            if [ -n "$NOTE" ]; then ABOUT=$(printf '%s\n📝 %s' "$ABOUT" "$NOTE"); fi
+          fi
+          if [ "$FAILED" = "true" ]; then
+            payload=$(jq -n --arg url "$RUN_URL" --arg br "$BRANCH" \
+              '{embeds:[{title:"❌ rsscast build failed",description:("Build of `\($br)` failed — no deployment. [View logs](\($url))"),color:15158332,footer:{text:"github.com/ennui2342/rsscast"}}]}')
+          else
+            payload=$(jq -n --arg tag "$TAG" --arg about "$ABOUT" \
+              '{embeds:[{title:"✅ rsscast deployed",description:((if $about != "" then $about + "\n" else "" end) + "Image tag `\($tag)` pushed — Flux will reconcile shortly."),color:3066993,footer:{text:"github.com/ennui2342/rsscast"}}]}')
+          fi
+          curl -sf -X POST "$DISCORD_WEBHOOK" -H "Content-Type: application/json" -d "$payload"

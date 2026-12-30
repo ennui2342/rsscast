@@ -1,0 +1,17 @@
+# Solid Queue schedule. Times are Europe/London. A batch job runs in the cluster's
+# 02:00-05:00 window and must finish inside it; hourly collection may run at any time.
+# test/config/recurring_schedule_test.rb checks this and runs every job.
+production:
+  collect:
+    class: CollectJob
+    schedule: "7 * * * * Europe/London"
+  prune_packages:
+    class: PrunePackagesJob
+    schedule: "40 4 * * * Europe/London"
+  # After the night worker's hard stop (02:15 plus 2.5 hours).
+  night_check:
+    class: NightCheckJob
+    schedule: "50 4 * * * Europe/London"
+  clear_finished_jobs:
+    command: "SolidQueue::Job.clear_finished_in_batches(sleep_between_batches: 0.3)"
+    schedule: "12 * * * * Europe/London"

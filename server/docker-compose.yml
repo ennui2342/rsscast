@@ -1,0 +1,59 @@
+# Local development and tests; nothing is installed on the Mac.
+#
+#   docker compose run --rm app bin/rails test
+#   docker compose run --rm app bin/rubocop
+#   docker compose up web
+#
+# The whole repo is mounted because the tests check the example package in docs/design.md.
+name: rsscast-server
+
+x-app: &app
+  build:
+    context: .
+    dockerfile: Dockerfile.dev
+  volumes:
+    - ..:/repo
+    - bundle_data:/usr/local/bundle
+  environment:
+    DATABASE_HOST: db
+    # Invented values, for this machine only. The real ones are Kubernetes secrets.
+    WORKER_TOKEN: development-worker-token-0123456789abcdef
+    APP_TOKEN: development-app-token-0123456789abcdef
+    # Passed through from your shell if set. Collection fails cleanly without them.
+    FRESHRSS_URL:
+    FRESHRSS_USER:
+    FRESHRSS_API_PASSWORD:
+
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 2s
+      timeout: 5s
+      retries: 20
+
+  app:
+    <<: *app
+    entrypoint: ["bash", "-c", "(bundle check || bundle install) >&2 && exec \"$$@\"", "--"]
+    command: ["bash"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    <<: *app
+    command: bash -c "(bundle check || bundle install) && bin/rails db:prepare && bin/rails server -b 0.0.0.0"
+    ports:
+      - "127.0.0.1:3010:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  bundle_data:
+  postgres_data:

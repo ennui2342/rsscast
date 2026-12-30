@@ -1,0 +1,14 @@
+/.git*
+/.bundle
+/.env*
+/config/*.key
+/log/*
+/tmp/*
+/storage/*
+/test
+!/log/.keep
+!/tmp/.keep
+/docker-compose.yml
+/.dockerignore
+/Dockerfile*
+.DS_Store
