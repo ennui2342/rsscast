@@ -153,8 +153,8 @@ The queue is three days deep, so one bad night costs nothing.
 
 Each step ends with something usable on a walk.
 
-1. **A real queue.** Server, night worker, and an app that downloads the queue. Finished and skipped posts leave it, so that it refills, but aren't yet marked read in FreshRSS. *Done when a week of mornings arrives without anyone touching it.*
-2. **It keeps count.** The rest of the listening events, marking finished and skipped articles read in FreshRSS (with any duplicates), and using them in selection, in words. Learning in numbers follows once there's enough to learn from.
+1. **A real queue.** Server, night worker, and an app that downloads the queue. Finished and skipped posts leave it, so that it refills, and are marked read in FreshRSS straight away. *Done when a week of mornings arrives without anyone touching it.*
+2. **It keeps count.** The rest of the listening events, and using them in selection, in words. Learning in numbers follows once there's enough to learn from.
 3. **It clears up.** Passed-over articles are marked read and listed in the weekly note, with "I want that one".
 4. **Voices and polish.** Correcting voices, interviews, tables and code, and a proper design for the app.
 5. **Talking back.** Voice notes tied to the place in the article, then acting on them. Needs its own design.

@@ -2,7 +2,7 @@
 
 Collects unread articles from FreshRSS, keeps the queue, takes in packages from the night worker and serves them to the phone. The design is in [`docs/design.md`](../docs/design.md).
 
-It never changes anything in FreshRSS: marking articles read comes in a later step.
+The one thing it changes in FreshRSS is to mark read what was finished or skipped on the phone. Starred articles are never touched.
 
 ## Running it
 
@@ -72,6 +72,7 @@ A problem that needs someone is one log line, `[Alert] <key>: <message>`, for th
 | `queue-low` | At 04:50, the queue held less than a day's audio |
 | `collection-stale` | At 04:50, nothing had been collected for three hours |
 | `collection-failing` | Three hourly collections in a row failed |
+| `mark-read-failing` | Something heard over three hours ago still couldn't be marked read |
 | `source-missing` | FreshRSS has no such category or feed, perhaps because it was renamed |
 
 If the server itself is down it can't log anything, so the cluster's own checks have to cover that.
