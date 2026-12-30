@@ -1,0 +1,35 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Nothing is backed up: the token, and other people's articles, stay on this phone. -->
+    <application android:name=".App" android:label="rsscast" android:icon="@mipmap/icon" android:theme="@style/App"
+        android:allowBackup="false" android:dataExtractionRules="@xml/no_backup" android:usesCleartextTraffic="false">
+        <activity android:name=".QueueActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <activity android:name=".PlayerActivity" android:exported="false" android:launchMode="singleTop" android:parentActivityName=".QueueActivity"
+            android:showWhenLocked="true" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize" />
+        <activity android:name=".SettingsActivity" android:windowSoftInputMode="adjustResize" android:exported="true">
+            <!-- The setup link, rsscast://setup?url=…&token=…. Any page could open one, so the screen asks before it saves. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="rsscast" android:host="setup" />
+            </intent-filter>
+        </activity>
+        <service android:name=".PlaybackService" android:exported="true" android:foregroundServiceType="mediaPlayback">
+            <intent-filter><action android:name="androidx.media3.session.MediaSessionService" /></intent-filter>
+        </service>
+        <!-- A headphone's play button, after the app has been closed. -->
+        <receiver android:name="androidx.media3.session.MediaButtonReceiver" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MEDIA_BUTTON" /></intent-filter>
+        </receiver>
+    </application>
+</manifest>

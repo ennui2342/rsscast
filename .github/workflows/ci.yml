@@ -85,3 +85,27 @@ jobs:
         run: docker compose run --rm --build test
       - name: The worker and the voice start and work together
         run: script/smoke-test
+
+  # In the same container as on the Mac. x86-64, where Robolectric can also draw the screens.
+  app:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+      - name: Keep Gradle's downloads
+        uses: actions/cache@v5
+        with:
+          path: ~/gradle-cache
+          key: gradle-${{ hashFiles('app/*.kts', 'app/Dockerfile') }}
+          restore-keys: gradle-
+      - name: Tests, and an APK
+        run: |
+          MEMORY=8g GRADLE_CACHE="$HOME/gradle-cache" app/build.sh # drawing takes more than the usual 3 GB
+          sudo chown -R "$USER" "$HOME/gradle-cache"
+      # Invented posts, light and dark, to look at.
+      - name: Pictures of the screens
+        uses: actions/upload-artifact@v7
+        with:
+          name: screens
+          path: app/build/screens
+          retention-days: 14

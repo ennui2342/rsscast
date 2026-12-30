@@ -6,7 +6,7 @@ set -euo pipefail
 
 forbidden() {
   grep -iE '\.(mp3|m4a|m4b|aac|ogg|oga|opus|flac|wav|epub|apk|aab|keystore|jks|p12|pem|key|sqlite3?|dump)$|(^|/)private/|(^|/)\.env($|\.)|(^|/)storage/|(^|/)master\.key$' |
-    grep -vxE 'spikes/player-app/app/src/main/res/raw/chime\.wav|(.*/)?\.env\.example|(.*/)?\.keep' || true
+    grep -vxE '(spikes/player-app/)?app/src/main/res/raw/chime\.wav|(.*/)?\.env\.example|(.*/)?\.keep' || true
 }
 
 if [ "${1:-}" = "--self-test" ]; then
@@ -22,7 +22,8 @@ key.keystore'
 server/app/services/ogg_opus.rb
 .env.example
 docs/private-by-design.md
-spikes/player-app/app/src/main/res/raw/chime.wav'
+spikes/player-app/app/src/main/res/raw/chime.wav
+app/src/main/res/raw/chime.wav'
   [ "$(printf '%s\n' "$bad" | forbidden)" = "$bad" ] || { echo "self-test failed: something forbidden was let through"; exit 1; }
   [ -z "$(printf '%s\n' "$good" | forbidden)" ] || { echo "self-test failed: something allowed was stopped"; exit 1; }
   echo "self-test passed"
