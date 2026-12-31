@@ -1,33 +1,131 @@
 name: Build and push images
 
-# Started by hand only, while there's nowhere to deploy to. When releases begin, run it after
-# CI passes on main (`workflow_run`), and set the repository variable RELEASES_ON to "true" so
-# the Dependabot sweep starts it too. Versioned tags only, never a floating one.
+# Runs after CI passes for a push to main, from the commit CI tested. Flux deploys every new
+# server tag, so this is the release. Versioned tags only, never a floating one.
+#
+# Also started by `workflow_dispatch`:
+# - by the Dependabot sweep (dependabot.yml), after it has watched CI pass: a CI run started
+#   with GITHUB_TOKEN never fires `workflow_run`.
+# - with `patch_rebuild`, by the Mac's github-schedule pipeline (ennui2342/agents), Wednesdays at
+#   12:35 UK: the same code without the layer cache, for current OS security fixes. It finds this
+#   input by name. Not a `schedule:` here, because GitHub runs those hours late.
 on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
+    inputs:
+      patch_rebuild:
+        description: "Weekly patch rebuild: same code, no layer cache"
+        type: boolean
+        default: false
 
 env:
   REGISTRY: ghcr.io
   SERVER_IMAGE: ghcr.io/ennui2342/rsscast-server
+  SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
 
 jobs:
+  tag:
+    # Only pushes, never a pull request's CI. By hand from main only: a build from another
+    # branch would push a higher version.
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+      superseded: ${{ steps.head.outputs.superseded }}
+    steps:
+      # After two quick merges, the older commit's build could get the higher version. So only
+      # main's newest commit is built; an older one stands down, as the newer gets its own build.
+      - name: Still main's newest commit?
+        id: head
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          head=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          if [ "$head" != "$SHA" ]; then
+            echo "superseded=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::$SHA is no longer main's newest commit ($head), which gets its own build."
+          fi
+
+      - name: Checkout
+        if: inputs.patch_rebuild && steps.head.outputs.superseded != 'true'
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ env.SHA }}
+
+      # No CI run comes before a rebuild, and its new OS packages are untested.
+      - name: The server image still works with current packages
+        if: inputs.patch_rebuild && steps.head.outputs.superseded != 'true'
+        run: server/script/smoke-test
+
+      - name: Generate version
+        id: tag
+        if: steps.head.outputs.superseded != 'true'
+        run: echo "tag=1.$(date +%Y%m%d).${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+
+  # For the Mac, at the same version as the server: the night worker asks which that is.
+  worker:
+    needs: [tag]
+    if: needs.tag.outputs.superseded != 'true'
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        include:
+          - image: rsscast-worker
+            context: worker
+          - image: rsscast-voice
+            context: worker/voice
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ env.SHA }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Log in to ghcr.io
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          platforms: linux/arm64
+          push: true
+          tags: ghcr.io/ennui2342/${{ matrix.image }}:${{ needs.tag.outputs.tag }}
+          build-args: RSSCAST_VERSION=${{ needs.tag.outputs.tag }}
+          provenance: false
+          no-cache: ${{ inputs.patch_rebuild == true }}
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+
+  # Last, because its tag is what Flux deploys: the worker's images must exist by then.
   server:
-    # From main only: a build from another branch would push a higher version.
-    if: github.ref == 'refs/heads/main'
+    needs: [tag, worker]
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
-    outputs:
-      tag: ${{ steps.tag.outputs.tag }}
-
     steps:
-      - name: Generate version
-        id: tag
-        run: echo "tag=1.$(date +%Y%m%d).${{ github.run_number }}" >> "$GITHUB_OUTPUT"
-
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          ref: ${{ env.SHA }}
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v4
@@ -50,55 +148,20 @@ jobs:
           context: server
           platforms: linux/arm64
           push: true
-          tags: ${{ env.SERVER_IMAGE }}:${{ steps.tag.outputs.tag }}
-          build-args: RSSCAST_VERSION=${{ steps.tag.outputs.tag }}
+          tags: ${{ env.SERVER_IMAGE }}:${{ needs.tag.outputs.tag }}
+          build-args: RSSCAST_VERSION=${{ needs.tag.outputs.tag }}
           provenance: false
+          no-cache: ${{ inputs.patch_rebuild == true }}
           cache-from: type=gha,scope=server
           cache-to: type=gha,mode=max,scope=server
 
-  # For the Mac, at the same version as the server: the night worker asks which that is.
-  worker:
-    needs: [server]
-    runs-on: ubuntu-24.04-arm
-    permissions:
-      contents: read
-      packages: write
-    strategy:
-      matrix:
-        include:
-          - image: rsscast-worker
-            context: worker
-          - image: rsscast-voice
-            context: worker/voice
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
-
-      - name: Log in to ghcr.io
-        uses: docker/login-action@v4
-        with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Build and push
-        uses: docker/build-push-action@v6
-        with:
-          context: ${{ matrix.context }}
-          platforms: linux/arm64
-          push: true
-          tags: ghcr.io/ennui2342/${{ matrix.image }}:${{ needs.server.outputs.tag }}
-          build-args: RSSCAST_VERSION=${{ needs.server.outputs.tag }}
-          provenance: false
-          cache-from: type=gha,scope=${{ matrix.image }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
-
   notify:
-    needs: [server, worker]
-    if: always() && github.ref == 'refs/heads/main'
+    needs: [tag, worker, server]
+    # Also when CI failed on main, since then nothing is deployed.
+    if: >-
+      always() && needs.tag.outputs.superseded != 'true' &&
+      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+       github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -109,9 +172,10 @@ jobs:
           DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
-          SHA: ${{ github.sha }}
-          TAG: ${{ needs.server.outputs.tag }}
-          BRANCH: ${{ github.ref_name }}
+          TAG: ${{ needs.tag.outputs.tag }}
+          PATCH_REBUILD: ${{ inputs.patch_rebuild == true }}
+          CI_RESULT: ${{ github.event.workflow_run.conclusion || 'success' }}
+          CI_URL: ${{ github.event.workflow_run.html_url }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
         run: |
@@ -123,7 +187,10 @@ jobs:
           # deployed commit and its PR. Best effort: if the
           # lookups fail, the notice is sent without it.
           ABOUT=""
-          if [ -n "$GH_TOKEN" ] && [ -n "$SHA" ]; then
+          if [ "$PATCH_REBUILD" = "true" ]; then
+            # Same code as last time: say so rather than repeat the last commit.
+            ABOUT="🔁 Weekly patch rebuild: same code, current OS security fixes"
+          elif [ -n "$GH_TOKEN" ] && [ -n "$SHA" ]; then
             MSG=$(gh api "repos/$REPO/commits/$SHA" --jq .commit.message 2>/dev/null || true)
             PR=$(gh api "repos/$REPO/commits/$SHA/pulls" --jq '.[0] // empty | {n: .number, t: .title, u: .user.login, b: (.body // "")}' 2>/dev/null || true)
             NUM=$(printf '%s' "$PR" | jq -r '.n // empty' 2>/dev/null)
@@ -141,9 +208,12 @@ jobs:
             ABOUT="$WHO: $HEADLINE"
             if [ -n "$NOTE" ]; then ABOUT=$(printf '%s\n📝 %s' "$ABOUT" "$NOTE"); fi
           fi
-          if [ "$FAILED" = "true" ]; then
-            payload=$(jq -n --arg url "$RUN_URL" --arg br "$BRANCH" \
-              '{embeds:[{title:"❌ rsscast build failed",description:("Build of `\($br)` failed — no deployment. [View logs](\($url))"),color:15158332,footer:{text:"github.com/ennui2342/rsscast"}}]}')
+          if [ "$FAILED" = "true" ] || [ "$CI_RESULT" != "success" ]; then
+            if [ "$CI_RESULT" != "success" ]; then WHAT="CI on \`main\`"; RUN_URL="$CI_URL"
+            elif [ "$PATCH_REBUILD" = "true" ]; then WHAT="Weekly patch rebuild"
+            else WHAT="Build of \`main\`"; fi
+            payload=$(jq -n --arg url "$RUN_URL" --arg what "$WHAT" \
+              '{embeds:[{title:"❌ rsscast build failed",description:("\($what) failed — no deployment. [View logs](\($url))"),color:15158332,footer:{text:"github.com/ennui2342/rsscast"}}]}')
           else
             payload=$(jq -n --arg tag "$TAG" --arg about "$ABOUT" \
               '{embeds:[{title:"✅ rsscast deployed",description:((if $about != "" then $about + "\n" else "" end) + "Image tag `\($tag)` pushed — Flux will reconcile shortly."),color:3066993,footer:{text:"github.com/ennui2342/rsscast"}}]}')
