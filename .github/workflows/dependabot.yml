@@ -66,8 +66,7 @@ jobs:
           gh pr edit "$PR_URL" --add-label automerge
 
   # Merges with GITHUB_TOKEN, so there's no personal token to keep. Such a merge triggers no
-  # workflows, so the sweep starts CI on main itself, waits for it, and then starts the build,
-  # but only once the repository variable RELEASES_ON is "true". Until then nothing is built.
+  # workflows, so the sweep starts CI on main itself, waits for it, and then starts the build.
   sweep:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
@@ -78,7 +77,6 @@ jobs:
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       REQUIRED_CHECK: test
-      RELEASES_ON: ${{ vars.RELEASES_ON }}
     steps:
       - name: Merge green Dependabot PRs in safe hours
         run: |
@@ -117,11 +115,7 @@ jobs:
             done
             if [ -z "$run" ]; then echo "::error::CI run on main did not appear; nothing built"; exit 1; fi
             if gh run watch "$run" -R "$GITHUB_REPOSITORY" --exit-status --interval 30 > /dev/null; then
-              if [ "$RELEASES_ON" = "true" ]; then
-                gh workflow run build.yml -R "$GITHUB_REPOSITORY" --ref main
-              else
-                echo "RELEASES_ON is not set: merged, but not built"
-              fi
+              gh workflow run build.yml -R "$GITHUB_REPOSITORY" --ref main
             else
               echo "::error::CI failed on main after the merge (run $run); nothing built"; exit 1
             fi
