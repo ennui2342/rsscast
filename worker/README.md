@@ -14,6 +14,7 @@ Only Docker is needed.
 docker compose run --rm --build test    # tests and lint
 script/smoke-test                       # builds both images and has them read a sentence
 docker compose run --rm worker          # a night
+script/test-nightly                     # tests the nightly script with stand-ins for Docker and the server
 ```
 
 | Variable | For |
@@ -25,6 +26,16 @@ docker compose run --rm worker          # a night
 | `VOICE_PROCESSES` (1), `VOICE_THREADS` (8), `VOICE_MEMORY` (`3g`) | How much of the Mac the voice may use. Each process needs up to 3 GB |
 
 It exits 0 when the night finished, 3 when Claude's login doesn't work, and 1 for anything else. The log names articles by number only.
+
+## Every night
+
+The Mac's scheduler starts `script/nightly` at 02:15, through the `rsscast-night` pipeline in `ennui2342/agents`, from its own clone of `main`. The script:
+- reads `RSSCAST_URL` and `WORKER_TOKEN` from the file named by `RSSCAST_ENV`;
+- asks the server its version and downloads the images of that version. If that fails or takes over 45 minutes, it uses the newest pair it already has;
+- takes the download's time off the night's 140 minutes, so the end doesn't move, and stops a worker that hangs;
+- removes its containers whatever happened, and older images after a good night.
+
+A failure files a task and posts to Discord. A night that never started is noticed by the server at 04:50.
 
 ## How it goes
 
