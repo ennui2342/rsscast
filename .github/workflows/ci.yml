@@ -85,6 +85,8 @@ jobs:
         run: docker compose run --rm --build test
       - name: The worker and the voice start and work together
         run: script/smoke-test
+      - name: The nightly script copes when things go wrong
+        run: script/test-nightly
 
   # In the same container as on the Mac. x86-64, where Robolectric can also draw the screens.
   app:

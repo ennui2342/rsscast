@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# Runs script/nightly with stand-ins for docker and curl.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
+mkdir "$work/bin"
+cat > "$work/bin/curl" <<'S'
+#!/usr/bin/env bash
+cat > "$WORK/curl-stdin"
+[ -z "${SERVER_DOWN:-}" ] || exit 7
+echo '{"version":"1.20270102.9","manifest_schema":1}'
+S
+cat > "$work/bin/docker" <<'S'
+#!/usr/bin/env bash
+echo "$* | v=${RSSCAST_VERSION:-} m=${NIGHT_MINUTES:-}" >> "$WORK/calls"
+case "$1 $2" in
+  "image inspect") grep -qx "$3" "$WORK/images" ;;
+  "image ls") sed -n "s|^$5:||p" "$WORK/images" ;;
+  "image rm") grep -vx "$3" "$WORK/images" > "$WORK/left" || true; mv "$WORK/left" "$WORK/images" ;;
+  "pull -q") [ -z "${PULL_FAILS:-}" ] || exit 1; exec sleep "${PULL_TAKES:-0}" ;;
+  "compose run") [ -z "${NIGHT_HANGS:-}" ] || exec sleep 60; exit "${NIGHT_EXITS:-0}" ;;
+esac
+S
+chmod +x "$work"/bin/*
+printf 'APP_TOKEN=not-for-the-worker\nRSSCAST_URL=https://server.example\nWORKER_TOKEN=invented\n' > "$work/env"
+w=ghcr.io/ennui2342/rsscast-worker v=ghcr.io/ennui2342/rsscast-voice
+
+# night "what it shows" expected-exit [VAR=value ...]; $have lists the images already there.
+night() {
+  local name=$1 want=$2 rc=0; shift 2
+  : > "$work/calls"; printf '%s\n' $have > "$work/images"
+  env PATH="$work/bin:$PATH" WORK="$work" RSSCAST_ENV="$work/env" CLAUDE_CODE_OAUTH_TOKEN=invented "$@" script/nightly > "$work/out" 2>&1 || rc=$?
+  [ "$rc" = "$want" ] || { echo "$name: exit $rc, not $want"; cat "$work/out"; exit 1; }
+  echo "ok: $name"
+}
+expect() { grep -q -- "$1" "$work/$2" || { echo "expected '$1' in $2:"; cat "$work/$2"; exit 1; }; }
+reject() { ! grep -q -- "$1" "$work/$2" || { echo "unexpected '$1' in $2:"; cat "$work/$2"; exit 1; }; }
+old=1.20270101.10 older=1.20270101.9 new=1.20270102.9
+
+have="$w:$old $v:$old $w:dev"
+night "gets the server's version, runs it and removes older images" 0
+expect "compose run .*v=$new m=140" calls; expect "compose down" calls; expect "$w:dev" images; reject "$old" images
+expect 'Bearer invented' curl-stdin; reject invented out
+
+have="$w:$new $v:$new"
+night "doesn't download what it has" 0; reject "^pull" calls
+night "passes on a dead Claude login" 3 NIGHT_EXITS=3
+night "passes on a failed night" 1 NIGHT_EXITS=1; expect "compose down" calls
+night "stops a night that hangs" 143 NIGHT_HANGS=1 NIGHT_MINUTES=1 GRACE_SECONDS=-58; expect "compose down" calls
+night "fails when the server is away" 1 SERVER_DOWN=1; reject "compose run" calls
+
+have="$w:$older $v:$older $w:$old $v:$old $w:1.20270102.1"
+night "falls back to the newest whole pair" 0 PULL_FAILS=1; expect "compose run .*v=$old " calls
+night "gives up on a slow download" 0 PULL_TAKES=60 PULL_MINUTES=0; expect "compose run .*v=$old " calls
+have=""
+night "fails with no images at all" 1 PULL_FAILS=1; reject "compose run" calls
+night "fails without settings" 1 RSSCAST_ENV=/nonexistent

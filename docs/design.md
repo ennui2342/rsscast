@@ -132,7 +132,7 @@ There won't be many: one to three posts a day, so perhaps 50 a month. That's too
 
 ## Releases
 
-- One version for everything, `1.YYYYMMDD.RUN`, built by GitHub Actions for arm64 after CI passes on `main`. A merge is a release: Flux deploys each new server version, which is pushed last so that the worker's images already exist. Every Wednesday the same code is rebuilt with current OS security fixes. The worker asks the server which version it runs and uses the matching images, so they can't drift apart.
+- One version for everything, `1.YYYYMMDD.RUN`, built by GitHub Actions for arm64 after CI passes on `main`. A merge is a release: Flux deploys each new server version, which is pushed last so that the worker's images already exist. Every Wednesday the same code is rebuilt with current OS security fixes. The worker asks the server which version it runs and uses the matching images, so they can't drift apart; if they can't be downloaded in time, last night's do.
 - The app is a signed APK on GitHub Releases, installed and updated with Obtainium. The signing key is a GitHub secret with a backup, because losing it would mean reinstalling.
 - Dependabot, the test job and deploy notices follow the usual setup from day one.
 

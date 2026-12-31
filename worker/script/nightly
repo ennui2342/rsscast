@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+# The whole night, as the Mac's scheduler starts it: gets the images of the version the server
+# runs, runs the night worker with them, and always clears up. Exits as bin/night does: 0
+# finished, 3 Claude's login doesn't work, anything else failed.
+#
+# Needs CLAUDE_CODE_OAUTH_TOKEN, and RSSCAST_ENV: a file with RSSCAST_URL and WORKER_TOKEN.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+minutes=${NIGHT_MINUTES:-140}           # for everything, so what the download takes comes off it
+pull_minutes=${PULL_MINUTES:-45}
+grace=${GRACE_SECONDS:-300}             # the worker stops itself; this is for one that hangs
+images=(ghcr.io/ennui2342/rsscast-worker ghcr.io/ennui2342/rsscast-voice)
+
+say() { echo "$(date +%H:%M:%S) $*"; }
+fail() { say "failed: $*"; exit 1; }
+
+: "${CLAUDE_CODE_OAUTH_TOKEN:?}" "${RSSCAST_ENV:?}"
+[ -r "$RSSCAST_ENV" ] || fail "can't read $RSSCAST_ENV"
+# Only the two it needs: the file holds the server's secrets too.
+setting() { sed -n "s/^$1=//p" "$RSSCAST_ENV" | tail -1; }
+RSSCAST_URL=$(setting RSSCAST_URL) WORKER_TOKEN=$(setting WORKER_TOKEN)
+[ -n "$RSSCAST_URL" ] && [ -n "$WORKER_TOKEN" ] || fail "RSSCAST_URL or WORKER_TOKEN isn't in $RSSCAST_ENV"
+export CLAUDE_CODE_OAUTH_TOKEN RSSCAST_URL WORKER_TOKEN
+
+# Its own name and addresses, clear of a copy someone is working on.
+export COMPOSE_PROJECT_NAME=rsscast-night RSSCAST_SUBNET=10.231.5
+unset ANTHROPIC_API_KEY
+
+docker info >/dev/null 2>&1 || fail "Docker isn't running"
+
+# Runs a command for at most this many seconds. macOS has no `timeout`.
+at_most() {
+  local seconds=$1 pid rc=0; shift
+  "$@" & pid=$!
+  ( trap 'kill "$nap" 2>/dev/null; exit' TERM; sleep "$seconds" & nap=$!; wait "$nap"; kill "$pid" 2>/dev/null ) &
+  local watch=$!
+  wait "$pid" || rc=$?
+  kill "$watch" 2>/dev/null || true; wait "$watch" 2>/dev/null || true
+  return "$rc"
+}
+
+clear_up() { docker compose down --timeout 5 >/dev/null 2>&1 || true; }
+trap clear_up EXIT
+trap 'exit 1' INT TERM
+clear_up # whatever a night that was cut off left running
+
+# The token goes through standard input so that it doesn't show in the process list.
+version=$(printf 'header = "Authorization: Bearer %s"\n' "$WORKER_TOKEN" |
+  curl -sS --fail -m 30 --retry 5 --retry-delay 20 --retry-all-errors -K - "$RSSCAST_URL/api/version" |
+  sed -n 's/.*"version":"\([^"]*\)".*/\1/p') || fail "the server doesn't answer"
+[[ $version =~ ^[0-9]+(\.[0-9]+)+$ ]] || fail "the server gave no usable version"
+
+have() { local image; for image in "${images[@]}"; do docker image inspect "$image:$1" >/dev/null 2>&1 || return 1; done; }
+pull() {
+  local image
+  trap 'kill "$!" 2>/dev/null; exit 1' TERM
+  for image in "${images[@]}"; do docker pull -q "$image:$1" >/dev/null & wait "$!" || return 1; done
+}
+local_versions() { docker image ls --format '{{.Tag}}' "$1" | grep -E '^[0-9]+(\.[0-9]+)+$' | sort -Vr || true; }
+
+if ! have "$version"; then
+  say "getting version $version"
+  if ! at_most $((pull_minutes * 60)) pull "$version"; then
+    # An older pair will do: the worker stops by itself if the server's package format has moved on.
+    wanted=$version version=
+    for candidate in $(local_versions "${images[0]}"); do have "$candidate" && { version=$candidate; break; }; done
+    [ -n "$version" ] || fail "couldn't get version $wanted, and there's no older one"
+    say "couldn't get version $wanted in time, so using $version"
+  fi
+fi
+export RSSCAST_VERSION=$version
+
+NIGHT_MINUTES=$((minutes - SECONDS / 60))
+[ "$NIGHT_MINUTES" -gt 0 ] || fail "no time left after the download"
+export NIGHT_MINUTES
+say "version $version, $NIGHT_MINUTES minutes"
+
+rc=0
+at_most $((NIGHT_MINUTES * 60 + grace)) docker compose run --rm -T --pull never worker </dev/null || rc=$?
+
+# Images pile up at over 2 GB a version. The one just used stays as the fallback.
+if [ "$rc" = 0 ]; then
+  for image in "${images[@]}"; do
+    for old in $(local_versions "$image"); do [ "$old" = "$version" ] || docker image rm "$image:$old" >/dev/null 2>&1 || true; done
+  done
+fi
+exit "$rc"
