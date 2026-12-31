@@ -12,7 +12,9 @@
 *.ogg
 *.wav
 !/spikes/player-app/app/src/main/res/raw/chime.wav
+!/spikes/player-app/app/src/main/res/raw/between.wav
 !/app/src/main/res/raw/chime.wav
+!/app/src/main/res/raw/between.wav
 
 .claude/worktrees/
 .DS_Store
