@@ -2,7 +2,7 @@
 
 Collects unread articles from FreshRSS, keeps the queue, takes in packages from the night worker and serves them to the phone. The design is in [`docs/design.md`](../docs/design.md).
 
-The one thing it changes in FreshRSS is to mark read what was finished or skipped on the phone. Starred articles are never touched.
+The one thing it changes in FreshRSS is to mark read what was finished, skipped or removed on the phone. Starred articles are never touched.
 
 ## Running it
 
@@ -56,7 +56,7 @@ Each request needs `Authorization: Bearer <token>`. Neither token can use the ot
 | Request | Does |
 |---|---|
 | `GET /api/app/queue` | The queue in order, with each file's size and SHA-256 |
-| `POST /api/app/events` `{events}` | What was heard. Each is `{id, kind, package_id, at, position_ms}`, with kind `finished` or `skipped`, and an id the phone makes up. Either takes the post out of the queue. The answer lists as `unknown` any whose package is gone |
+| `POST /api/app/events` `{events}` | What was heard. Each is `{id, kind, package_id, at, position_ms}`, with kind `finished`, `skipped` or `removed` (which says nothing about taste), and an id the phone makes up. Any of them takes the post out of the queue. The answer lists as `unknown` any whose package is gone |
 | `GET /api/app/packages/:id/manifest` | A manifest |
 | `GET /api/app/packages/:id/files/:name` | Audio or an image. Supports ranges, so downloads can resume |
 

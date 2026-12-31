@@ -278,7 +278,8 @@ class PlayerActivity : Activity() {
 
 /** Asks first, because the server drops a skipped post for good. */
 fun Activity.skipPost(id: String, title: String, then: () -> Unit = {}) {
-    AlertDialog.Builder(this).setTitle("Skip this post?").setMessage("“$title” leaves your queue for good.")
+    AlertDialog.Builder(this).setTitle("Skip this post?").setMessage("“$title” leaves your queue for good. Skipping tells rsscast you didn't want it; removing doesn't.")
         .setPositiveButton("Skip") { _, _ -> app.log.add("skipped $id"); app.library.skipped(id); app.schedule.now(); then() }
+        .setNeutralButton("Remove, don't count it") { _, _ -> app.log.add("removed $id"); app.library.removed(id); app.schedule.now(); then() }
         .setNegativeButton("Keep", null).show()
 }

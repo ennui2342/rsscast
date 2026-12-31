@@ -2,7 +2,8 @@
 class ListeningEvent < ApplicationRecord
   class Invalid < StandardError; end
 
-  KINDS = %w[finished skipped].freeze
+  # removed: taken out of the queue by hand, which says nothing about taste.
+  KINDS = %w[finished skipped removed].freeze
   UUID = /\A\h{8}-\h{4}-\h{4}-\h{4}-\h{12}\z/
   MAX = 1_000
 

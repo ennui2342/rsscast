@@ -3,7 +3,7 @@ require "json"
 module Rsscast
   # Asks Claude which candidates fit and in what order to hear them, and checks the answer.
   class Selector
-    PROMPT_VERSION = "2"
+    PROMPT_VERSION = "3"
     MISSING_ALLOWED = 0.1
 
     PROMPT = <<~TEXT
@@ -22,6 +22,8 @@ module Rsscast
       - Give some variety near the top, so that one source doesn't fill it completely.
       - "queued" articles are already recorded. Rank them with the rest, on the same terms.
 
+      Also list each series: posts that are parts of one piece of work, where a later one carries on from an earlier one, such as a report covered over two days. They'll be put in the order they were published, so rank them by merit as usual. Parts of a series don't count as covering the same ground. A regular column, a weekly round-up, or separate posts on one subject are not a series. Most days there are none.
+
       What doesn't fit, whatever the brief: fiction, bare lists of links or titles, and pieces that make no sense without their code, tables or charts. A round-up in which the author comments at length is not a bare list.
 
       For each article that fits, give:
@@ -37,10 +39,11 @@ module Rsscast
     text = { type: "string" }
     id = { type: "integer" }
     SCHEMA = {
-      type: "object", required: %w[ranked unsuitable],
+      type: "object", required: %w[ranked unsuitable series],
       properties: {
         ranked: { type: "array", items: { type: "object", required: %w[id description reason], properties: { id:, description: text, reason: text } } },
-        unsuitable: { type: "array", items: { type: "object", required: %w[id reason], properties: { id:, reason: text } } }
+        unsuitable: { type: "array", items: { type: "object", required: %w[id reason], properties: { id:, reason: text } } },
+        series: { type: "array", items: { type: "array", items: id } }
       }
     }.freeze
 
@@ -57,7 +60,7 @@ module Rsscast
       begin
         attempts += 1
         answer = @claude.ask(system: prompt(offer, today), input: input(offer["candidates"]), schema: SCHEMA)
-        answers = check(answer.data, offer["candidates"].map { |candidate| candidate["id"] })
+        answers = check(answer.data, offer["candidates"].to_h { |candidate| [ candidate["id"], candidate["published_at"].to_s ] })
         @log.call("selection: #{answers.count { |a| a[:fits] }} of #{offer['candidates'].size} fit (#{answer.model}, #{answer.tokens} tokens)")
         { prompt_version: PROMPT_VERSION, model: answer.model, answers: }
       rescue Invalid, Claude::Error => e
@@ -83,9 +86,11 @@ module Rsscast
       [ "Briefs, by source:", *briefs.each_with_index.map { |brief, i| "#{i + 1}. #{brief.strip}" }, "", "Articles, one JSON object a line:", *articles.map { |article| JSON.generate(article) } ].join("\n")
     end
 
-    def check(data, ids)
+    # `published` maps the ids asked about to when each came out.
+    def check(data, published)
+      ids = published.keys
       seen = {}
-      ranked = pick(data["ranked"], ids, seen)
+      ranked = in_series_order(pick(data["ranked"], ids, seen), data["series"], published)
       unsuitable = pick(data["unsuitable"], ids, seen)
       missing = ids - seen.keys
       # A few left out do no harm: they're offered again tomorrow.
@@ -94,6 +99,19 @@ module Rsscast
 
       ranked.each_with_index.map { |answer, i| { article_id: answer["id"], fits: true, rank: i + 1, description: tidy(answer["description"], 400), reason: tidy(answer["reason"], 300) } } +
         unsuitable.map { |answer| { article_id: answer["id"], fits: false, rank: nil, description: nil, reason: tidy(answer["reason"], 300) } }
+    end
+
+    # The parts of a series keep the places they were given, but take them in the order they were
+    # published. A list that makes no sense is ignored: it's only about order.
+    def in_series_order(ranked, series, published)
+      return ranked unless series.is_a?(Array)
+      ranked = ranked.dup
+      series.grep(Array).each do |parts|
+        places = ranked.each_index.select { |i| parts.include?(ranked[i]["id"]) }
+        ordered = ranked.values_at(*places).sort_by { |answer| [ published[answer["id"]], answer["id"] ] }
+        places.zip(ordered) { |place, answer| ranked[place] = answer }
+      end
+      ranked
     end
 
     def pick(list, ids, seen)

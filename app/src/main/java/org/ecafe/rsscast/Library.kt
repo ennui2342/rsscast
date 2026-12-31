@@ -42,7 +42,7 @@ class Library(private val root: File) {
     val downloaded = java.util.concurrent.ConcurrentHashMap<String, Long>()
     val failed = java.util.concurrent.ConcurrentHashMap<String, String>()
 
-    /** Told, on the thread that did it, when a post is skipped. */
+    /** Told, on the thread that did it, when a post is skipped or removed. */
     var onSkipped: ((String) -> Unit)? = null
 
     init { root.mkdirs(); posts.mkdirs(); load() }
@@ -83,8 +83,12 @@ class Library(private val root: File) {
     }
 
     fun finished(id: String, positionMs: Long) = hear("finished", id, positionMs)
-    fun skipped(id: String, positionMs: Long = position(id)) {
-        if (!hear("skipped", id, positionMs)) return
+    fun skipped(id: String) = drop("skipped", id)
+    /** Like skipping, but it says nothing about taste. */
+    fun removed(id: String) = drop("removed", id)
+
+    private fun drop(kind: String, id: String) {
+        if (!hear(kind, id, position(id))) return
         val player = onSkipped
         if (player != null) player(id) else if (current == id) current = null
     }
