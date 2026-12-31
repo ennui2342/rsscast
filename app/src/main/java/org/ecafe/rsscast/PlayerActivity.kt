@@ -144,10 +144,11 @@ class PlayerActivity : Activity() {
             if (connectedAt > 0 && System.currentTimeMillis() - connectedAt > 3000 && !isFinishing) finish()
             return
         }
+        play.setImageResource(if (p.playWhenReady) R.drawable.pause else R.drawable.play)
+        if (id == PlaybackService.BETWEEN) return // the last post stays on screen until the next begins
         if (id != post?.id) take(app.library.open(id) ?: return)
         val post = post ?: return
         val pos = p.currentPosition
-        play.setImageResource(if (p.playWhenReady) R.drawable.pause else R.drawable.play)
         section.text = "${post.sectionAt(pos).text}  ▾"
         if (!dragging) { bar.progress = (pos / 1000).toInt(); times(pos, post) }
         val n = post.visualAt(pos)

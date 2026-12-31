@@ -69,8 +69,11 @@ class ScreenTest : AppTest() {
         assertTrue("still playing, so still here", library.isReady(a.id))
         assertEquals(a.id, server.events.single().getString("package_id"))
 
-        // At the end it goes on to the next, and the screen with it.
-        s.ended(); settle()
+        // At the end there's a pause with a sound, and then the next, and the screen with it.
+        s.ended(); ShadowLooper.idleMainLooper()
+        assertEquals(PlaybackService.BETWEEN, player.currentMediaItem!!.mediaId); assertTrue(player.playWhenReady)
+        assertEquals("Next: ${b.title}", player.mediaMetadata.title.toString())
+        settle()
         assertEquals(b.id, library.current); assertEquals(b.id, player.currentMediaItem!!.mediaId); assertTrue(player.playWhenReady)
         assertTrue(screen.get().shows("Opening 2"))
         sync()
@@ -91,8 +94,9 @@ class ScreenTest : AppTest() {
         val c = Robolectric.buildActivity(PlayerActivity::class.java, PlayerActivity.open(app, a.id)).setup()
         // If the session ever said "ended" between posts, Android would drop the service from the
         // foreground, and wouldn't let it back with the screen off.
-        val gaps = mutableListOf<String>()
+        val gaps = mutableListOf<String>(); val played = mutableListOf<String>()
         player.addListener(object : Player.Listener {
+            override fun onMediaItemTransition(item: androidx.media3.common.MediaItem?, reason: Int) { item?.let { played += it.mediaId } }
             override fun onPlaybackStateChanged(state: Int) { if (state == Player.STATE_ENDED || state == Player.STATE_IDLE) library.current?.let { gaps += "$state during $it" } }
         })
         val until = System.currentTimeMillis() + 60_000
@@ -102,7 +106,20 @@ class ScreenTest : AppTest() {
         }
         assertEquals(listOf("finished" to a.id, "finished" to b.id), library.events.map { it.kind to it.post })
         assertEquals(emptyList<String>(), gaps)
+        assertEquals("a break after each", listOf(PlaybackService.BETWEEN, b.id, PlaybackService.BETWEEN), played.dropWhile { it == a.id })
         assertFalse(app.log.read(), "ERROR" in app.log.read())
+        c.pause().stop().destroy()
+    }
+
+    @Test fun theBreakBetweenPostsCanBePausedAndSkipped() {
+        val a = server.add(1); val b = server.add(2); sync()
+        val c = play(a.id)
+        service.get().ended(); ShadowLooper.idleMainLooper()
+        player.pause(); settle()
+        assertEquals("waits while paused", PlaybackService.BETWEEN, player.currentMediaItem!!.mediaId)
+        assertTrue("the last post stays on screen", c.get().shows("Opening 1"))
+        player.play(); player.seekToNext(); settle()
+        assertEquals(b.id, player.currentMediaItem!!.mediaId); assertTrue(player.playWhenReady)
         c.pause().stop().destroy()
     }
 

@@ -72,7 +72,7 @@ What the worker makes and the app plays: `manifest.json`, `audio.ogg` (Opus, abo
 ## The app
 
 - **Queue:** title, feed, length at your speed, and the description. Reorder, or skip a post without playing it.
-- **Player:** the test app's behaviour with a proper design. Images appear with a chime and can be swiped without moving the audio; text follows along; it shows over the lock screen.
+- **Player:** the test app's behaviour with a proper design. Images appear with a chime and can be swiped without moving the audio; text follows along; it shows over the lock screen. Between two posts there's a break of a few seconds with a closing sound, so that one doesn't run into the next.
 - **Offline first:** downloads the queue on Wi-Fi, and keeps listening events until there's signal.
 - **Weekly note:** what was passed over and why, with "I want that one" beside each, which marks it unread again and queues it.
 - Tapping a speaker's name changes their voice for next time.
