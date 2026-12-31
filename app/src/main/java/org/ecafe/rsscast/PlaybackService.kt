@@ -51,6 +51,8 @@ class PlaybackService : MediaSessionService() {
             s.buildUpon().setAvailableCommands(s.availableCommands.buildUpon().addAll(COMMAND_SEEK_TO_NEXT, COMMAND_SEEK_TO_PREVIOUS).build()).build()
         }
         override fun handleSeek(index: Int, position: Long, command: Int): ListenableFuture<*> {
+            if (between && command == COMMAND_SEEK_TO_NEXT) { onward(play = p.playWhenReady); return Futures.immediateVoidFuture() }
+            if (between) return super.handleSeek(index, if (command == COMMAND_SEEK_TO_PREVIOUS) 0 else position, command)
             val now = p.currentPosition
             val to = when (command) {
                 COMMAND_SEEK_TO_NEXT -> post?.let { it.nextSection(now).coerceAtMost(it.durationMs - 1) }
@@ -131,10 +133,22 @@ class PlaybackService : MediaSessionService() {
         return true
     }
 
+    private val between get() = player.currentMediaItem?.mediaId == BETWEEN
+
+    /**
+     * A post is followed by a closing sound with silence around it, so that the next one doesn't
+     * seem to be its next paragraph. The player plays it like a post: were it to stop and wait
+     * instead, Android could end the service while the screen is off.
+     */
     internal fun ended() {
+        if (between) return onward(play = true)
         val p = post ?: return
         if (!library.isHeard(p.id)) { library.finished(p.id, p.durationMs); app.schedule.now() }
-        onward(play = true)
+        val next = library.next(p.id)
+        val about = MediaMetadata.Builder().setTitle(next?.let { "Next: ${it.title}" } ?: "That was the last post").setArtist(next?.feed ?: p.feed).build()
+        player.setMediaItem(MediaItem.Builder().setMediaId(BETWEEN).setUri("android.resource://$packageName/${R.raw.between}").setMediaMetadata(about).build())
+        player.prepare()
+        player.playWhenReady = true
     }
 
     private fun onward(play: Boolean) {
@@ -191,4 +205,6 @@ class PlaybackService : MediaSessionService() {
         session.release(); player.release(); sounds.release()
         super.onDestroy()
     }
+
+    internal companion object { const val BETWEEN = "between" }
 }

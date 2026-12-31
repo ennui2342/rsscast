@@ -14,7 +14,7 @@ The address and token stay in the app's private storage, are left out of backups
 
 - **Queue.** Tap a post to play it. "made" is when the server last chose the queue and "checked" is when the phone last fetched it, so an old "made" means that a night's work didn't happen. Skipping asks first, because it's final, and offers to remove the post without counting that against it.
 - **Player.** Swipe the pictures without moving the audio; they go back to following it six seconds after your last swipe. Tap a line to hear it, or the section's name to choose another. Headphone and lock screen buttons move by section.
-- A post counts as finished once it has played into its last minute. The next one follows.
+- A post counts as finished once it has played into its last minute. The next one follows after a few seconds' break with three falling notes (`make-between-sound.py`); "next" cuts the break short.
 
 It syncs on opening and about every two hours; Android decides exactly when. Files wait for Wi-Fi unless you allow mobile data, resume if interrupted, and are checked before use. A post that you've started stays on the phone even if it leaves the server's queue. What you finish or skip is kept until the server has taken it.
 
