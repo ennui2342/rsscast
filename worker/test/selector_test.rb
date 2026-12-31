@@ -14,7 +14,7 @@ class SelectorTest < Minitest::Test
   def test_turns_two_lists_into_ranked_answers
     result = select({ "ranked" => [ yes(3), yes(1) ], "unsuitable" => [ no(2) ] })
     assert_equal [ [ 3, true, 1 ], [ 1, true, 2 ], [ 2, false, nil ] ], result[:answers].map { |a| a.values_at(:article_id, :fits, :rank) }
-    assert_equal [ "2", "test" ], result.values_at(:prompt_version, :model)
+    assert_equal [ "3", "test" ], result.values_at(:prompt_version, :model)
     asked = @claude.asked.first
     assert_match "Friday 15 January 2027", asked[:system]
     assert_match "270 minutes", asked[:system]
@@ -24,6 +24,14 @@ class SelectorTest < Minitest::Test
   def test_ignores_articles_it_made_up_and_repeats
     result = select({ "ranked" => [ yes(1), yes(99), yes(1), yes(2) ], "unsuitable" => [ no(2), no(3) ] })
     assert_equal [ 1, 2, 3 ], result[:answers].map { |a| a[:article_id] }
+  end
+
+  def test_parts_of_a_series_take_their_places_in_the_order_published
+    ranked = { "ranked" => [ yes(4), yes(2), yes(3), yes(1), yes(5) ], "unsuitable" => [] }
+    order = ->(series) { select(ranked.merge("series" => series), offer: offer(5))[:answers].map { |a| a[:article_id] } }
+    assert_equal [ 1, 2, 3, 4, 5 ], order.([ [ 4, 1 ] ])
+    assert_equal [ 1, 2, 3, 4, 5 ], order.([ [ 4, 1, 99 ], [ 5 ], "2", nil ])
+    [ [], nil, "4, 1", [ [ 99 ] ] ].each { |nonsense| assert_equal [ 4, 2, 3, 1, 5 ], order.(nonsense) }
   end
 
   def test_tries_once_more_then_gives_up

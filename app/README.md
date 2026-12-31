@@ -12,7 +12,7 @@ It shows the address and saves nothing until you agree. The link holds the token
 
 The address and token stay in the app's private storage, are left out of backups, and the token is never shown again.
 
-- **Queue.** Tap a post to play it. "made" is when the server last chose the queue and "checked" is when the phone last fetched it, so an old "made" means that a night's work didn't happen. Skipping asks first, because it's final.
+- **Queue.** Tap a post to play it. "made" is when the server last chose the queue and "checked" is when the phone last fetched it, so an old "made" means that a night's work didn't happen. Skipping asks first, because it's final, and offers to remove the post without counting that against it.
 - **Player.** Swipe the pictures without moving the audio; they go back to following it six seconds after your last swipe. Tap a line to hear it, or the section's name to choose another. Headphone and lock screen buttons move by section.
 - A post counts as finished once it has played into its last minute. The next one follows.
 

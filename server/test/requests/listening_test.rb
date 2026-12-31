@@ -8,14 +8,14 @@ class ListeningTest < ActionDispatch::IntegrationTest
 
   def send_events(*events) = post("/api/app/events", params: { events: }, as: :json, headers: PHONE)
 
-  test "finished and skipped posts leave the queue, making room for new ones" do
-    finished, skipped, waiting = Array.new(3) { queued(article) }
+  test "finished, skipped and removed posts leave the queue, making room for new ones" do
+    finished, skipped, removed, waiting = Array.new(4) { queued(article) }
     before = QueueEntry.depth
-    send_events event(finished.package_id), event(skipped.package_id, "skipped", position_ms: 0)
+    send_events event(finished.package_id), event(skipped.package_id, "skipped", position_ms: 0), event(removed.package_id, "removed", position_ms: 0)
     assert_equal [ 200, [] ], [ response.status, json["unknown"] ]
     assert_equal [ waiting ], QueueEntry.waiting.to_a
-    assert_equal before - 2.hours, QueueEntry.depth
-    assert_equal %w[finished skipped], [ finished, skipped ].map { |entry| entry.reload.left_reason }
+    assert_equal before - 3.hours, QueueEntry.depth
+    assert_equal %w[finished skipped removed], [ finished, skipped, removed ].map { |entry| entry.reload.left_reason }
 
     get "/api/worker/candidates", headers: WORKER
     assert_equal [ waiting.article_id ], json["candidates"].pluck("id")

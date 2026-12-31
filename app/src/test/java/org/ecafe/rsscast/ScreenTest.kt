@@ -154,6 +154,16 @@ class ScreenTest : AppTest() {
         c.pause().stop().destroy()
     }
 
+    @Test fun removingIsNotSkipping() {
+        val a = server.add(1); val b = server.add(2); sync()
+        val c = play(a.id)
+        c.get().all().first { it is TextView && it.text == "Skip post" }.performClick(); settle()
+        ShadowAlertDialog.getLatestAlertDialog().getButton(android.app.AlertDialog.BUTTON_NEUTRAL).performClick(); settle()
+        assertEquals("removed", library.events.single().kind); assertEquals(a.id, library.events.single().post)
+        assertEquals(b.id, library.current); assertTrue(c.get().shows("Opening 2"))
+        c.pause().stop().destroy()
+    }
+
     @Test fun skippingAnotherPostLeavesThePlayerAlone() {
         val a = server.add(1); val b = server.add(2); sync()
         val c = play(a.id)

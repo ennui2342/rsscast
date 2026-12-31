@@ -21,7 +21,7 @@ The worker and the app both call the server; it never calls them. So the Mac can
 Starts at 02:15 with a hard stop after 2½ hours, inside the cluster's 02:00–05:00 window for batch jobs.
 
 1. **Collect** (server, hourly). New unread articles arrive from FreshRSS through its Google Reader API. Teasers, code-heavy posts and articles already dealt with are set aside, with the reason.
-2. **Select** (worker). Claude sees each candidate's title, feed, length, opening and a passage from the middle, with the interest profile, the category's brief, and recent finishes and skips. At most 100 are shown: the queue, then the newest from each source in turn, so that a busy one can't crowd out the rest. Claude returns which fit, a ranked list of those, and for each a short description and the reason for its place.
+2. **Select** (worker). Claude sees each candidate's title, feed, length, opening and a passage from the middle, with the interest profile, the category's brief, and recent finishes and skips. At most 100 are shown: the queue, then the newest from each source in turn, so that a busy one can't crowd out the rest. Claude returns which fit, a ranked list of those, and for each a short description and the reason for its place. It also says which posts are parts of one series, and code puts those in the order they were published.
 3. **Label** (worker). For each article about to be voiced, Claude sees its numbered paragraphs and returns labels only: who is speaking, and which paragraphs are clutter.
 4. **Speak** (worker). Kokoro reads it, and the start time of every paragraph and image is recorded.
 5. **Upload** (worker). Each article is one package. It joins the queue only when complete.
@@ -85,6 +85,7 @@ The app sends events, each with its own ID so sending twice is harmless: played 
 |---|---|---|
 | Reaches the last minute | finished, with the share actually heard | marked read straight away |
 | "Skip post" | skipped, and where | marked read straight away |
+| "Remove, don't count it" | removed | marked read straight away |
 | Stopped part-way | in progress, stays in the queue | unread |
 | Read or starred elsewhere before it's started | leaves the queue | left alone |
 | Suits rsscast, but not chosen for 14 days | passed over, listed in that week's note | marked read |
@@ -107,6 +108,7 @@ What each signal is worth:
 | Finished | wanted, fully |
 | Skipped early | not wanted |
 | Skipped later | partly wanted, by the share heard |
+| Removed | nothing: that's what it's for |
 | Stopped without skipping | nothing: the walk ended |
 | Skipped soon after another on the same news | nothing about taste: it was already covered |
 
