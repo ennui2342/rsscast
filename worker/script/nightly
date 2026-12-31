@@ -77,7 +77,7 @@ export NIGHT_MINUTES
 say "version $version, $NIGHT_MINUTES minutes"
 
 rc=0
-at_most $((NIGHT_MINUTES * 60 + grace)) docker compose run --rm -T --no-build --pull never worker </dev/null || rc=$?
+at_most $((NIGHT_MINUTES * 60 + grace)) docker compose run --rm -T --pull never worker </dev/null || rc=$?
 
 # Images pile up at over 2 GB a version. The one just used stays as the fallback.
 if [ "$rc" = 0 ]; then
